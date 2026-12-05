@@ -350,7 +350,8 @@ jobs:
           # ⚠ 必须 int32（上限 2147483647）：日期基数约 2e9，run 要涨到
           #   8 位数才溢出，不现实；早期拼完整时间戳 19 位溢出过，别再犯。
           VC=$(( $(date -u +%Y%m%d) * 100 + GITHUB_RUN_NUMBER ))
-          VN="1.0.0"
+          # SIYI-P2-7：versionName 带引擎版本，一眼看出内含哪个 DSH
+          VN="1.1.0-dsh${DSH_PKG_VERSION}"
           echo "SIYI_VERSION_CODE=$VC" >> $GITHUB_ENV
           echo "SIYI_VERSION_NAME=$VN" >> $GITHUB_ENV
           echo "versionCode=$VC versionName=$VN"
@@ -451,3 +452,52 @@ jobs:
           name: siyi-dsh-debug-apk
           path: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # SIYI-P0-1：发 Release，给 APK 永久下载链接。
+      # artifact 90 天过期且下载要登录；Release 手机可直接下，历史版本可回滚。
+      - name: Prepare release metadata
+        id: meta
+        run: |
+          set -e
+          APK=$(ls "$GITHUB_WORKSPACE/$APP_DIR"/app/build/outputs/apk/debug/*.apk | head -1)
+          APK=$(readlink -f "$APK")
+          TAG="build-${{ github.run_number }}"
+          NAME="siyi-dsh-${{ env.SIYI_VERSION_NAME }}-${{ github.run_number }}.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/$NAME"
+          SHA=$(sha256sum "$GITHUB_WORKSPACE/$NAME" | cut -d' ' -f1)
+          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          echo "name=$NAME" >> $GITHUB_OUTPUT
+          {
+            echo "## 思忆集 DSH App"
+            echo ""
+            echo "- 版本：${{ env.SIYI_VERSION_NAME }}"
+            echo "- versionCode：${{ env.SIYI_VERSION_CODE }}"
+            echo "- 官方 Android 基座：${{ env.DSH_VERSION }}"
+            echo "- npm 包版本：${{ env.DSH_PKG_VERSION }}"
+            echo "- 构建号：${{ github.run_number }}"
+            echo "- APK sha256：$SHA"
+            echo ""
+            echo "### 安装后必做：purge 行为定制重放"
+            echo "Android 适配补丁已在 CI 内重放；行为定制补丁需装后执行一次。"
+            echo ""
+            echo "```"
+            echo "# 在 DSH_HOME 下执行"
+            echo "node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --apply"
+            echo "node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --status"
+            echo "```"
+            echo ""
+            echo "或直接用 MCP 工具 purge_apply / purge_status。期望 52/52 applied。"
+            echo "失败可回滚：purge_revert（有 .dshpurge.bak 备份）。"
+          } > "$GITHUB_WORKSPACE/RELEASE_BODY.md"
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ env.SIYI_VERSION_NAME }} (build ${{ github.run_number }})
+          body_path: RELEASE_BODY.md
+          files: ${{ steps.meta.outputs.name }}
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

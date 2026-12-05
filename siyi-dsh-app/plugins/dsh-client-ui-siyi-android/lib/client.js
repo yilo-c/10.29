@@ -163,19 +163,22 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function apply(ctx) {}
+    // 注册必须放 apply：实测 dsh-get-it-for-free 就是在 apply 里注册 settings.section，
+    // 放 inject 里不会被调用（这是设置页一直不显示的根因）。
+    function apply(ctx) {
 
-    function inject(ctx) {
       // 挂到官方设置页的 section slot（与 settings-account 同一契约）
-      ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register({
+      // 注册写法对齐 dsh-get-it-for-free（实测能显示的那个）：
+      // 不要 inject 字段，组件直接收 props。
+      ctx.slots.inject('settings.section', () => ctx.slots.register({
         name: 'settings.section',
         id: 'siyi-android',
         order: 90,
         label: () => '安卓能力',
-        inject: () => ({}),
-      }, AndroidSection)), 'siyi-android.section')
+      }, props => h(AndroidSection, { ...props })))
     }
 
+    function inject(ctx) {}
     exports.apply = apply
     exports.inject = inject
     return module.exports

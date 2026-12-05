@@ -394,6 +394,15 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(web)
 
+        // ── 悬浮窗（SIYI-OVERLAY-20261205）─────────────────────────────
+        // 只在已授权时自启；未授权不打扰用户（去设置页手动开）。
+        // 薄壳设计：悬浮窗只做入口，业务逻辑在 plugins/*.js，改逻辑不用重出 APK。
+        runCatching {
+            if (com.siyi.dshapp.overlay.OverlayService.canDraw(this)) {
+                com.siyi.dshapp.overlay.OverlayService.start(this)
+            }
+        }.onFailure { android.util.Log.w("SiyiOverlay", "悬浮窗启动失败: " + it.message) }
+
         // 立即读一次（此时 web 已挂到窗口，rootWindowInsets 可用）
         web.post {
             runCatching {

@@ -52,6 +52,8 @@ object Capabilities {
     @Volatile private var ttsEngine: TextToSpeech? = null
 
     /** 工具清单。引擎会把每一项注册成真正的 dsh tool。 */
+    @Volatile private var overlayRunning: Boolean = false
+
     fun descriptorList(): JSONArray {
         val list = JSONArray()
         fun schema(vararg pairs: Pair<String, String>): JSONObject {
@@ -72,6 +74,11 @@ object Capabilities {
         add("device_storage", "files", "共享存储用量。", empty)
         add("device_app_info", "apps", "本应用信息：版本、数据目录、引擎是否运行。", empty)
         add("device_bridge_status", "system", "能力桥状态。", empty)
+        // 悬浮窗（SIYI-ANDROID-SETTINGS-20261205）：让设置页能查状态与开关
+        add("device_overlay_status", "system", "悬浮窗权限与运行状态。", empty)
+        add("device_overlay_start", "system", "开启悬浮球（需已授予显示悬浮窗权限）。", empty, "write")
+        add("device_overlay_stop", "system", "关闭悬浮球。", empty, "write")
+        add("device_overlay_permission", "system", "拉起系统「显示悬浮窗」授权页。", empty, "write")
         add("device_gateway_status", "system", "本机网关与各模型渠道的可用性（余额不足/未登录/限流会被分类出来）。", empty)
         // 剪贴板
         add("device_clipboard_get", "clipboard", "读取系统剪贴板文本。", empty)
@@ -250,6 +257,10 @@ object Capabilities {
         "device_storage" -> storageStatus(ctx)
         "device_app_info" -> appInfo(ctx)
         "device_bridge_status" -> bridgeStatus(ctx)
+        "device_overlay_status" -> overlayStatus(ctx)
+        "device_overlay_start" -> overlayStart(ctx)
+        "device_overlay_stop" -> overlayStop(ctx)
+        "device_overlay_permission" -> overlayPermission(ctx)
         "device_gateway_status" -> gatewayStatus()
         else -> null
     }
@@ -598,6 +609,45 @@ object Capabilities {
     private fun voiceInput(ctx: Context): String = awaitInteraction(ctx, "voice", "")
 
     // ── 系统概览（原本实现在 DeviceBridge，这里统一收口）────────────────────
+    // ── 悬浮窗控制（SIYI-ANDROID-SETTINGS-20261205）─────────────────
+    // 只提供开关与状态，业务逻辑仍在 plugins 下的 JS，改逻辑不用重出 APK。
+    private fun overlayStatus(ctx: Context): String {
+        val granted = com.siyi.dshapp.overlay.OverlayService.canDraw(ctx)
+        return JSONObject()
+            .put("ok", true)
+            .put("granted", granted)
+            .put("running", overlayRunning)
+            .put("hint", if (!granted) "需在 设置 → 应用 → 思忆集 → 显示悬浮窗 中开启（HyperOS 另有独立开关）" else null)
+            .toString()
+    }
+
+    private fun overlayStart(ctx: Context): String {
+        if (!com.siyi.dshapp.overlay.OverlayService.canDraw(ctx)) {
+            return JSONObject().put("ok", false).put("granted", false)
+                .put("error", "未授予显示悬浮窗权限").toString()
+        }
+        com.siyi.dshapp.overlay.OverlayService.start(ctx)
+        overlayRunning = true
+        return JSONObject().put("ok", true).put("running", true).toString()
+    }
+
+    private fun overlayStop(ctx: Context): String {
+        com.siyi.dshapp.overlay.OverlayService.stop(ctx)
+        overlayRunning = false
+        return JSONObject().put("ok", true).put("running", false).toString()
+    }
+
+    private fun overlayPermission(ctx: Context): String = try {
+        ctx.startActivity(
+            android.content.Intent(
+                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:" + ctx.packageName)
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        JSONObject().put("ok", true).put("opened", true).toString()
+    } catch (t: Throwable) {
+        JSONObject().put("ok", false).put("error", t.message ?: "无法打开授权页").toString()
+    }
     private fun deviceStatus(ctx: Context): String {
         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager
         val level = bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1

@@ -42,6 +42,12 @@ object EngineInstaller {
         // 应用更新时上面几步会用 APK 资源整体重写 node_modules，
         // 手工打过的补丁会全没；这里把它们盖回去，从此更新不再需要重打。
         PatchOverlay.apply(ctx)
+        // SIYI-RESTORE-20261205：PatchOverlay 只能拷文件，管不到
+        // 「用户偏好被清空」与「purge 需执行 apply」这两类。这里补上。
+        runCatching {
+            val r = PostInstallRestore.run(ctx)
+            AppLog.write("boot.log", "升级后恢复: " + r)
+        }.onFailure { AppLog.write("boot.log", "升级后恢复异常: " + it.message) }
         return null
     }
 

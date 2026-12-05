@@ -480,11 +480,9 @@ jobs:
             echo "### 安装后必做：purge 行为定制重放"
             echo "Android 适配补丁已在 CI 内重放；行为定制补丁需装后执行一次。"
             echo ""
-            echo "```"
-            echo "# 在 DSH_HOME 下执行"
-            echo "node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --apply"
-            echo "node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --status"
-            echo "```"
+            printf '%s\n' '```' '# 在 DSH_HOME 下执行' \
+              'node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --apply' \
+              'node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --status' '```'
             echo ""
             echo "或直接用 MCP 工具 purge_apply / purge_status。期望 52/52 applied。"
             echo "失败可回滚：purge_revert（有 .dshpurge.bak 备份）。"

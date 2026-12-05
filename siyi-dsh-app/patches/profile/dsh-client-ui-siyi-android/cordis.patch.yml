@@ -1,7 +1,0 @@
-# 思忆集安卓能力设置页（浏览器半身）
-# 数据由 /sdcard/思忆集/plugins/siyi-vault.js 的 android-status 提供，
-# 悬浮窗开关走 android-overlay → siyiDeviceBridge → APK capability。
-- insert:
-    - id: siyi-android
-      name: 'dsh-client-ui-siyi-android'
-      config: {}

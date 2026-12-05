@@ -26,8 +26,8 @@ import kotlin.math.abs
  * 悬浮窗服务（SIYI-OVERLAY-20261205）
  *
  * 设计原则：**薄壳**。这里只做「入口 + 展示」，
- * 所有业务逻辑留在 /sdcard/思忆集/plugins/*.js，通过 HTTP 调
- * 127.0.0.1:3180/siyi-vault/*。这样改业务不用重出 APK。
+ * 所有业务逻辑留在 /sdcard/思忆集/plugins 下的 .js，通过 HTTP 调
+ * 127.0.0.1:3180/siyi-vault 接口。这样改业务不用重出 APK。
  *
  * 为什么不用 WebView：每个 WebView 一个渲染进程，三个窗约 +300-500MB，
  * 设备可用内存仅 3.3GB，有 OOM 风险。所以用原生轻量 View。

@@ -296,3 +296,11 @@
     - id: siyi-pc
       name: 'dsh-client-ui-siyi-pc'
       config: {}
+
+# ── 插件：安卓能力设置页（2026-12-05）─────────────────────
+# 显示定制状态(purge是否被覆盖/模型偏好是否清空)、悬浮窗开关、权限总览。
+# 数据走 /siyi-vault/android-status；开关经 siyiDeviceBridge 落 APK capability。
+- insert:
+    - id: siyi-android
+      name: 'dsh-client-ui-siyi-android'
+      config: {}

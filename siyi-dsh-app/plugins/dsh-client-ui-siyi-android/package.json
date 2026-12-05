@@ -1,0 +1,19 @@
+{
+  "name": "dsh-client-ui-siyi-android",
+  "version": "0.1.0",
+  "description": "思忆集安卓能力设置页：定制状态、悬浮窗开关、权限总览。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": { "default": "./lib/index.js" },
+    "./client": { "default": "./lib/client.js" },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": { "platform": "web", "inject": [], "immediately": true },
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "engines": { "node": "^22.19.0 || >=24.0.0" },
+  "files": ["lib", "cordis.patch.yml"],
+  "license": "MIT"
+}

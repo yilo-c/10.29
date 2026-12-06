@@ -85,6 +85,7 @@ object Capabilities {
         add("device_screen_swipe", "screen", "滑动屏幕。", schema("x1" to "number", "y1" to "number", "x2" to "number", "y2" to "number", "duration" to "number"), "write")
         add("device_screen_text", "screen", "在当前输入框写入文本。", schema("text" to "string", "replace" to "boolean"), "write")
         add("device_screen_status", "screen", "屏幕能力状态：无障碍服务是否启用、前台包名。", empty)
+        add("device_screen_ocr", "screen", "截屏并本地 OCR 识别文字（带坐标，可用 node 编号点击）。需 Shizuku。", empty)
         add("device_gateway_status", "system", "本机网关与各模型渠道的可用性（余额不足/未登录/限流会被分类出来）。", empty)
         // 剪贴板
         add("device_clipboard_get", "clipboard", "读取系统剪贴板文本。", empty)
@@ -272,6 +273,7 @@ object Capabilities {
         "device_screen_swipe" -> screenSwipe(ctx, args)
         "device_screen_text" -> screenText(ctx, args)
         "device_screen_status" -> screenStatus(ctx)
+        "device_screen_ocr" -> screenOcr(ctx)
         "device_gateway_status" -> gatewayStatus()
         else -> null
     }
@@ -661,6 +663,44 @@ object Capabilities {
     }
     // ── 屏幕读取与操作（SIYI-SCREEN-20261206）─────────────────
     // 只做「取内容」与「执行手势」，AI 分析在 plugins 侧的 JS 里做。
+    /**
+     * 截屏 + 本地 OCR（SIYI-SCREEN-OCR-20261206）
+     * 普通 App 身份 screencap 拿不到画面（实测 bytes=0），必须走 Shizuku。
+     * ML Kit 中文模型本地跑，不花 token。输出 [t1] 文本 @x,y，可喂给 screen_tap。
+     */
+    private fun screenOcr(ctx: Context): String {
+        if (!com.siyi.dshapp.screen.SiyiShizukuShell.ready()) {
+            return JSONObject().put("ok", false)
+                .put("error", "Shizuku 未就绪或未授权，无法截屏")
+                .put("needPermission", "shizuku").toString()
+        }
+        val dir = File(safeBase(), "app"); if (!dir.exists()) dir.mkdirs()
+        val png = File(dir, "ocr-" + System.currentTimeMillis() + ".png")
+        val shot = com.siyi.dshapp.screen.SiyiShizukuShell.screencap(png.absolutePath)
+        if (!shot.first) {
+            return JSONObject().put("ok", false).put("error", "截屏失败: " + shot.second).toString()
+        }
+        return try {
+            val bmp = android.graphics.BitmapFactory.decodeFile(png.absolutePath)
+            if (bmp == null) {
+                JSONObject().put("ok", false).put("error", "解码截图失败").toString()
+            } else {
+                val lines = kotlinx.coroutines.runBlocking { com.siyi.dshapp.screen.SiyiOcr.read(bmp) }
+                bmp.recycle()
+                JSONObject()
+                    .put("ok", true)
+                    .put("lines", lines.size)
+                    .put("text", com.siyi.dshapp.screen.renderOcrLines(lines))
+                    .put("hint", "用 device_screen_tap 的 node=t<n> 点击对应文字")
+                    .toString()
+            }
+        } catch (e: Throwable) {
+            JSONObject().put("ok", false)
+                .put("error", "OCR 失败: " + (e.message ?: e.javaClass.simpleName)).toString()
+        } finally {
+            runCatching { png.delete() }
+        }
+    }
     private fun screenStatus(ctx: Context): String {
         val svc = com.siyi.dshapp.screen.SiyiAccessibilityService.instance
         return JSONObject()

@@ -1,6 +1,5 @@
 package com.siyi.dshapp.screen
 
-import android.content.Context
 import android.graphics.Bitmap
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -15,6 +14,8 @@ import kotlin.coroutines.resumeWithException
  * 基于官方 DSH（jackwener/DSH-Android, Apache-2.0）的 ScreenOcr.kt 移植：
  * 用 ML Kit 的中文识别模型（也读拉丁字母），本地跑、不花 token。
  * 用途：无障碍树读不到文字的界面（自绘 UI、Flutter、游戏、不透明 WebView）。
+ *
+ * 截图来源：调用方传入（我们走 Shizuku captureDisplay，比无障碍截图兼容性好）。
  */
 object SiyiOcr {
 
@@ -35,19 +36,6 @@ object SiyiOcr {
             l.text.trim().takeIf { it.isNotEmpty() }
                 ?.let { OcrLine(it, box.centerX(), box.centerY()) }
         }.sortedWith(compareBy({ it.y / ROW_PX }, { it.x }))
-    }
-
-    /** 便捷入口：从 Context 读当前屏幕并 OCR（需要无障碍截图能力）。 */
-    suspend fun read(ctx: Context): List<OcrLine>? {
-        val svc = SiyiAccessibilityService.instance ?: return null
-        val bmp = svc.screenshot() ?: return null
-        return try {
-            read(bmp)
-        } catch (e: Throwable) {
-            null
-        } finally {
-            bmp.recycle()
-        }
     }
 
     /** 竖直方向上相距小于此像素的行算同一行（排序用）。 */

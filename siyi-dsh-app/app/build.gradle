@@ -100,4 +100,16 @@ dependencies {
     // 反射必然抛 ClassNotFoundException 被吞掉，状态永远报「未安装」。
     implementation 'dev.rikka.shizuku:api:13.1.5'
     implementation 'dev.rikka.shizuku:provider:13.1.5'
+
+    // ── 屏幕分析（2026-12-06）──────────────────────────────────
+    // ML Kit 中文 OCR：本地识别屏幕文字，不花 token。
+    implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
+
+    // 无障碍服务的协程支持（OCR 识别是异步的）
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0'
+
+    // FloatingX：悬浮窗组件（边缘吸附/半隐藏/位置保存/动画），MIT
+    implementation 'io.github.petterpx.floatingx-core:3.0.0'
+    implementation 'io.github.petterpx.floatingx-system:3.0.0'
 }

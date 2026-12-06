@@ -44,12 +44,13 @@ class SiyiAccessibilityService : AccessibilityService() {
     // ── 读屏 ────────────────────────────────────────────────────
 
     /** 当前前台包名。 */
-    fun packageOn(): String? = try {
-        val pkg = rootInActiveWindow?.packageName
-        pkg?.let { return it.toString() }
-        return null
-    } catch (e: Throwable) {
-        null
+    fun packageOn(): String? {
+        return try {
+            val pkg = rootInActiveWindow?.packageName
+            pkg?.toString()
+        } catch (e: Throwable) {
+            null
+        }
     }
 
     /**

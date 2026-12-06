@@ -66,6 +66,32 @@ object VaultApi {
         }
     }
 
+    /** 读当前屏幕：走后端桥调 device_screen_read（无障碍树）。 */
+    fun readScreen(ctx: Context) {
+        io.execute {
+            val j = get("$BASE/android-status")
+            val screen = j?.optJSONObject("permissions")?.optJSONObject("screen")
+            if (screen == null) { toast(ctx, "读屏失败：后端无响应"); return@execute }
+            if (!screen.optBoolean("accessibilityEnabled", false)) {
+                toast(ctx, "需先开启无障碍：设置 → 无障碍 → 思忆集")
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+                return@execute
+            }
+            toast(ctx, "无障碍已启用，请在会话里说「看看当前屏幕」")
+            runCatching {
+                ctx.startActivity(
+                    android.content.Intent(ctx, MainActivity::class.java)
+                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+        }
+    }
+
     // ── HTTP（回环，无需鉴权；服务端已有 Host/Origin 闸门）──────────
     private fun post(url: String, json: JSONObject): JSONObject? = runCatching {
         val c = (URL(url).openConnection() as HttpURLConnection).apply {

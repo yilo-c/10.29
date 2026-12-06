@@ -34,6 +34,8 @@
         tools:ignore="ProtectedPermissions" />
     <!-- 申请电池优化白名单：后台引擎被系统冻结/杀掉会直接导致白屏 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- 无障碍服务权限（读屏+模拟手势），需用户在系统设置里开启 -->
+    <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" />
     <!-- ── 悬浮窗（2026-12-05）─────────────────────────────────────
          特殊权限，需用户去系统设置手动授予；HyperOS 另有独立开关。
          用途：跨 App 剪贴板速记 + 记忆候选审核，避免每次都要开 App。 -->
@@ -94,6 +96,16 @@
             android:name=".overlay.OverlayService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- 无障碍服务（2026-12-06）：读屏 + 模拟点击/滑动 -->
+        <service
+            android:name=".screen.SiyiAccessibilityService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_config" />
+        </service>
 
         <!-- B3 闹钟触发接收器：必须静态注册，闹钟要在进程不在时也能触发 -->
         <receiver

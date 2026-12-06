@@ -45,7 +45,9 @@ class SiyiAccessibilityService : AccessibilityService() {
 
     /** 当前前台包名。 */
     fun packageOn(): String? = try {
-        rootInActiveWindow?.packageName
+        val pkg = rootInActiveWindow?.packageName
+        pkg?.let { return it.toString() }
+        return null
     } catch (e: Throwable) {
         null
     }
@@ -59,7 +61,7 @@ class SiyiAccessibilityService : AccessibilityService() {
         val elements = ArrayList<UiElement>()
         if (root != null) walk(root, 0, elements)
         val ids = elements.indices.map { "e" + (it + 1) }
-        return Frame(seq++, root?.packageName, elements, ids)
+        return Frame(seq++, root?.packageName?.toString(), elements, ids)
     }
 
     private fun walk(n: AccessibilityNodeInfo, depth: Int, els: MutableList<UiElement>) {

@@ -60,6 +60,17 @@ console.log("采集完成:",out.filter(x=>x.ok).length+"/"+out.length,"源成功
 out.forEach(x=>console.log("  "+(x.ok?"✓":"✗")+" "+x.name+" "+(x.http||x.error)+" "+(x.bytes||0)+"B"))
 ' "$RAW"
 
+# SIYI-RESEARCH-DETAIL-20261206：补抓详情页量化字段（预算/竞标数）
+# 21ic 项目平台服务端部署损坏（JS/CSS 全 404），改用我爱方案网详情页替代。
+DETAIL="$JOB_DIR/$TODAY-detail.json"
+echo ""
+echo "----- 详情页量化字段抓取 -----"
+if node /storage/emulated/0/思忆集/app/sif/scripts/job-research-detail.mjs --limit=8; then
+  echo "----- 详情抓取完成 -----"
+else
+  echo "----- 详情抓取失败（不影响列表采集）-----"
+fi
+
 OKN=$(node -e 'const a=require("'"$RAW"'");console.log(a.filter(x=>x.ok).length)' 2>/dev/null || echo 0)
 TOTAL=$(node -e 'const a=require("'"$RAW"'");console.log(a.length)' 2>/dev/null || echo 0)
 ST="success"
@@ -75,6 +86,7 @@ cat > "$STATUS" <<JSONEOF
   "sourcesOk": $OKN,
   "sourcesTotal": $TOTAL,
   "raw": "$RAW",
+  "detail": "/storage/emulated/0/思忆集/knowledge/jobs/research-detail/$TODAY.json",
   "log": "$LOG",
   "note": "采集已完成，AI 需读 raw 文件做分析并把结论追加到 副业研究/研究日志.md"
 }

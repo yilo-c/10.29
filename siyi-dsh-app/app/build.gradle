@@ -16,7 +16,7 @@ if (siyiVersionFile.exists()) {
 
 android {
     namespace 'com.siyi.dshapp'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.siyi.dshapp"

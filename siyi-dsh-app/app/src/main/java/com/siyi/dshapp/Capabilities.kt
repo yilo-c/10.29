@@ -79,6 +79,12 @@ object Capabilities {
         add("device_overlay_start", "system", "开启悬浮球（需已授予显示悬浮窗权限）。", empty, "write")
         add("device_overlay_stop", "system", "关闭悬浮球。", empty, "write")
         add("device_overlay_permission", "system", "拉起系统「显示悬浮窗」授权页。", empty, "write")
+        // 屏幕读取与操作（2026-12-06）：读屏 + 模拟手势
+        add("device_screen_read", "screen", "读取当前屏幕内容（无障碍文本树，可选 OCR）。", schema("ocr" to "boolean"), "read")
+        add("device_screen_tap", "screen", "点击屏幕坐标或节点编号。", schema("x" to "number", "y" to "number", "node" to "string"), "write")
+        add("device_screen_swipe", "screen", "滑动屏幕。", schema("x1" to "number", "y1" to "number", "x2" to "number", "y2" to "number", "duration" to "number"), "write")
+        add("device_screen_text", "screen", "在当前输入框写入文本。", schema("text" to "string", "replace" to "boolean"), "write")
+        add("device_screen_status", "screen", "屏幕能力状态：无障碍服务是否启用、前台包名。", empty)
         add("device_gateway_status", "system", "本机网关与各模型渠道的可用性（余额不足/未登录/限流会被分类出来）。", empty)
         // 剪贴板
         add("device_clipboard_get", "clipboard", "读取系统剪贴板文本。", empty)
@@ -261,6 +267,11 @@ object Capabilities {
         "device_overlay_start" -> overlayStart(ctx)
         "device_overlay_stop" -> overlayStop(ctx)
         "device_overlay_permission" -> overlayPermission(ctx)
+        "device_screen_read" -> screenRead(ctx, args)
+        "device_screen_tap" -> screenTap(ctx, args)
+        "device_screen_swipe" -> screenSwipe(ctx, args)
+        "device_screen_text" -> screenText(ctx, args)
+        "device_screen_status" -> screenStatus(ctx)
         "device_gateway_status" -> gatewayStatus()
         else -> null
     }
@@ -647,6 +658,83 @@ object Capabilities {
         JSONObject().put("ok", true).put("opened", true).toString()
     } catch (t: Throwable) {
         JSONObject().put("ok", false).put("error", t.message ?: "无法打开授权页").toString()
+    }
+    // ── 屏幕读取与操作（SIYI-SCREEN-20261206）─────────────────
+    // 只做「取内容」与「执行手势」，AI 分析在 plugins 侧的 JS 里做。
+    private fun screenStatus(ctx: Context): String {
+        val svc = com.siyi.dshapp.screen.SiyiAccessibilityService.instance
+        return JSONObject()
+            .put("ok", true)
+            .put("accessibilityEnabled", svc != null)
+            .put("package", svc?.packageOn())
+            .put("hint", if (svc == null) "需在 设置 → 无障碍 → 已安装的应用 → 思忆集 中开启" else null)
+            .toString()
+    }
+
+    private fun screenRead(ctx: Context, args: JSONObject): String {
+        val svc = com.siyi.dshapp.screen.SiyiAccessibilityService.instance
+            ?: return JSONObject().put("ok", false)
+                .put("error", "无障碍服务未启用，请到 设置 → 无障碍 → 思忆集 开启")
+                .put("needPermission", "accessibility").toString()
+        val frame = svc.snapshot()
+        val wantOcr = args.optBoolean("ocr", false) ||
+            frame.readableCount < com.siyi.dshapp.screen.OCR_SPARSE_THRESHOLD
+        val out = JSONObject()
+            .put("ok", true)
+            .put("package", frame.packageName)
+            .put("readableCount", frame.readableCount)
+            .put("elements", frame.elements.size)
+            .put("text", frame.render())
+        if (wantOcr) {
+            // OCR 走独立的异步接口 device_screen_ocr（内部用 Shizuku 截图 + ML Kit）。
+            // 这里只标注需要，不阻塞读屏。
+            out.put("ocrHint", "需要 OCR 时调用 device_screen_ocr")
+            if (frame.readableCount < com.siyi.dshapp.screen.OCR_SPARSE_THRESHOLD) {
+                out.put("sparse", true)
+            }
+        }
+        return out.toString()
+    }
+
+    private fun screenTap(ctx: Context, args: JSONObject): String {
+        val svc = com.siyi.dshapp.screen.SiyiAccessibilityService.instance
+            ?: return JSONObject().put("ok", false).put("error", "无障碍服务未启用").toString()
+        val nodeId = args.optString("node", "")
+        if (nodeId.isNotBlank()) {
+            val frame = svc.snapshot()
+            val idx = frame.indexOf(nodeId)
+            if (idx == null) return JSONObject().put("ok", false)
+                .put("error", "节点不存在: " + nodeId)
+                .put("hint", "编号会随界面变化失效，请重新读屏").toString()
+            val el = frame.elements[idx]
+            val ok = svc.tap(el.x.toFloat(), el.y.toFloat())
+            return JSONObject().put("ok", ok).put("node", nodeId).toString()
+        }
+        val x = args.optDouble("x", -1.0)
+        val y = args.optDouble("y", -1.0)
+        if (x < 0 || y < 0) return JSONObject().put("ok", false)
+            .put("error", "需要 x/y 坐标或 node 编号").toString()
+        val ok = svc.tap(x.toFloat(), y.toFloat())
+        return JSONObject().put("ok", ok).put("x", x).put("y", y).toString()
+    }
+
+    private fun screenSwipe(ctx: Context, args: JSONObject): String {
+        val svc = com.siyi.dshapp.screen.SiyiAccessibilityService.instance
+            ?: return JSONObject().put("ok", false).put("error", "无障碍服务未启用").toString()
+        val x1 = args.optDouble("x1", 0.0); val y1 = args.optDouble("y1", 0.0)
+        val x2 = args.optDouble("x2", 0.0); val y2 = args.optDouble("y2", 0.0)
+        val dur = args.optLong("duration", 300L)
+        val ok = svc.swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), dur)
+        return JSONObject().put("ok", ok).toString()
+    }
+
+    private fun screenText(ctx: Context, args: JSONObject): String {
+        val svc = com.siyi.dshapp.screen.SiyiAccessibilityService.instance
+            ?: return JSONObject().put("ok", false).put("error", "无障碍服务未启用").toString()
+        val text = args.optString("text", "")
+        if (text.isEmpty()) return JSONObject().put("ok", false).put("error", "缺 text").toString()
+        val ok = svc.commitText(text, args.optBoolean("replace", false))
+        return JSONObject().put("ok", ok).toString()
     }
     private fun deviceStatus(ctx: Context): String {
         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as? BatteryManager

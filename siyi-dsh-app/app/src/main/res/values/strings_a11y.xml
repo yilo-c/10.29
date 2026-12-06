@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_description">思忆集需要读取屏幕内容并模拟点击，用来帮你分析当前界面、记录笔记和执行操作。不会上传到任何第三方。</string>
+</resources>

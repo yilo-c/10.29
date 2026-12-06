@@ -171,6 +171,27 @@ export function apply(ctx, config = {}) {
     log(ctx, 'info', 'neither DSH_BRIDGE_SOCK nor DSH_BRIDGE_FD is set; no device tools will be registered')
     return
   }
+  // SIYI-T2A-PROVIDE-20261123：复用同一 peer 暴露受控设备桥给思忆集用户插件（只白名单闹钟四方法）
+  // SIYI-ANDROID-SETTINGS-20261205：扩白名单以支持安卓能力设置页
+    // 闹钟四方法 + 悬浮窗控制 + 各权限状态查询（只读）+ 设备信息
+    const ALLOW = new Set([
+      'device_alarm_status', 'device_alarm_set', 'device_alarm_cancel', 'device_alarm_list',
+      'device_overlay_status', 'device_overlay_start', 'device_overlay_stop', 'device_overlay_permission',
+      'device_calendar_status', 'device_usage_status', 'device_shizuku_status',
+      'device_status', 'device_app_info', 'device_bridge_status',
+      'device_screen_read', 'device_screen_tap', 'device_screen_swipe',
+      'device_screen_text', 'device_screen_status',
+    ])
+  ctx.provide('siyiDeviceBridge', {
+    async invoke(name, args, timeoutMs = 20000) {
+      if (!ALLOW.has(name)) throw new Error('siyiDeviceBridge: 不允许的工具 ' + name)
+      const res = await peer.request('capability/invoke', { tool: name, args: args || {} }, { timeoutMs })
+      return res
+    },
+    get available() { return !peer.closed },
+  })
+  log(ctx, 'info', 'siyiDeviceBridge 已提供（闹钟白名单四方法）')
+
   // The SDK stdin owns process lifetime; the bridge must not keep Node alive.
   peer.unref()
 

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  无障碍服务配置（SIYI-SCREEN-20261206）
+  参照官方 DSH 的 accessibility_config.xml（Apache-2.0）。
+  canRetrieveWindowContent：读屏幕文本树
+  canPerformGestures：模拟点击/滑动/拖拽
+  canTakeScreenshot：无障碍截图（部分 ROM 支持）
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/a11y_description"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewClicked"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagInputMethodEditor"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="200" />

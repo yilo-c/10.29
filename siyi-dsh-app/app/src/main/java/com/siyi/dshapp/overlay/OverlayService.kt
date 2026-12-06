@@ -129,57 +129,9 @@ class OverlayService : Service() {
 
     // ── 悬浮球 ────────────────────────────────────────────────
     private fun showBall() {
-        if (ball != null) return
-        val ctx = this
-        val size = dp(48)
-        val tv = TextView(ctx).apply {
-            text = "记"
-            textSize = 16f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(0xE62F6FED.toInt())
-            }
-            alpha = 0.85f
-        }
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
-
-        val p = WindowManager.LayoutParams(
-            size, size, type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = dp(8); y = dp(220)
-        }
-        lp = p
-
-        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
-        tv.setOnTouchListener { _, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = e.rawX; downY = e.rawY; startX = p.x; startY = p.y; moved = false; true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - downX; val dy = e.rawY - downY
-                    if (abs(dx) > dp(4) || abs(dy) > dp(4)) moved = true
-                    p.x = startX + dx.toInt(); p.y = startY + dy.toInt()
-                    runCatching { wm?.updateViewLayout(tv, p) }
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) togglePanel()
-                    true
-                }
-                else -> false
-            }
-        }
-        runCatching { wm?.addView(tv, p) }.onSuccess { ball = tv }
-            .onFailure { Toast.makeText(ctx, "悬浮球创建失败：${it.message}", Toast.LENGTH_SHORT).show() }
+        // SIYI-FX-20261206：改用 FloatingX（边缘吸附/半隐藏/位置记忆/回弹）
+        runCatching { SiyiBall.show(this) }
+            .onFailure { Toast.makeText(this, "悬浮球创建失败：${it.message}", Toast.LENGTH_SHORT).show() }
     }
 
     // ── 面板：两个入口，业务全走 HTTP ────────────────────────────
@@ -238,7 +190,7 @@ class OverlayService : Service() {
 
     private fun removeViews() {
         removePanel()
-        ball?.let { runCatching { wm?.removeView(it) } }
+        runCatching { SiyiBall.hide() }
         ball = null
     }
 

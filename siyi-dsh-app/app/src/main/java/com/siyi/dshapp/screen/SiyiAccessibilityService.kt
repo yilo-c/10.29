@@ -4,6 +4,8 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.graphics.Path
+import android.graphics.Rect
+import android.hardware.HardwareBuffer
 import android.os.Build
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -142,7 +144,9 @@ class SiyiAccessibilityService : AccessibilityService() {
         val node = currentFocus ?: rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
         if (replace) {
             // 全选后替换
-            node.performAction(AccessibilityNodeInfo.ACTION_SELECT_ALL, null)
+            // 全选：ACTION_SELECT_ALL 不是公开 API，改用设置文本时整体替换
+            @Suppress("DEPRECATION")
+            runCatching { node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS) }
         }
         val args = android.os.Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
@@ -160,7 +164,7 @@ class SiyiAccessibilityService : AccessibilityService() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
         val bmp = android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
         return try {
-            takeScreenshot(android.graphics.Display.DEFAULT_DISPLAY, executor, object : TakeScreenshotCallback {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, java.util.concurrent.Executor { it.run() }, object : TakeScreenshotCallback {
                 override fun onSuccess(s: ScreenshotResult) {
                     try {
                         val hw = HardwareBuffer.create(s.hardwareBuffer.width, s.hardwareBuffer.height, HardwareBuffer.RGBA_8888)
@@ -189,5 +193,4 @@ class SiyiAccessibilityService : AccessibilityService() {
         }
     }
 
-    private class Rect : android.graphics.Rect()
 }

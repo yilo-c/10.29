@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android"
-    android:shape="oval">
-    <solid android:color="#E62F6FED" />
-</shape>
+<!-- 官方 DSH 同款：深色圆底 + 鲸鱼 logo（Apache-2.0, jackwener/DSH-Android） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="#E60F1115"/></shape></item>
+    <item android:inset="12dp" android:drawable="@drawable/ic_stat_dsh"/>
+</layer-list>

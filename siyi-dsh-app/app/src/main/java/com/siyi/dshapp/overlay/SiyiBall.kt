@@ -123,20 +123,6 @@ object SiyiBall {
         hidden = true
         scheduleHide()
         main.post(pollRunnable)
-        // 前台隐藏（官方行为）：App 可见时收起浮窗
-        runCatching {
-            androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
-                object : androidx.lifecycle.DefaultLifecycleObserver {
-                    override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
-                        appInFront = true
-                        runCatching { FloatingX.controlOrNull(TAG)?.hide() }
-                    }
-                    override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
-                        appInFront = false
-                        runCatching { FloatingX.controlOrNull(TAG)?.show() }
-                    }
-                })
-        }
     }
 
     fun hide() {
@@ -181,17 +167,17 @@ object SiyiBall {
             visibility = View.GONE
             textSize = 12f
             setTextColor(0xFFFFFFFF.toInt())
-            setPadding(dp(ctx, 12), 0, dp(ctx, 12), 0)
-            maxWidth = dp(ctx, 200)
+            setPadding(dp(ctx, 16), dp(ctx, 8), dp(ctx, 16), dp(ctx, 8))
+            maxWidth = dp(ctx, 240)
             ellipsize = android.text.TextUtils.TruncateAt.END
-            maxLines = 1
+            maxLines = 2
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(ctx, 16).toFloat()
                 setColor(0xE60F1115.toInt())
                 setStroke(dp(ctx, 1), 0xFF4176E6.toInt())
             }
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(ctx, 32)
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginEnd = dp(ctx, 6) }
         }
         val ball = android.view.LayoutInflater.from(ctx)
@@ -217,23 +203,25 @@ object SiyiBall {
             if (!j.optBoolean("ok")) return@execute
             val state = j.optString("state", "idle")
             val detail = j.optString("detail", "")
-            val key = state + "|" + detail
+            val thought = j.optString("thought", "")
+            val key = state + "|" + detail + "|" + thought
             if (key == lastState) return@execute
             lastState = key
-            main.post { renderCapsule(state, detail) }
+            main.post { renderCapsule(state, detail, thought) }
         }
     }
 
-    private fun renderCapsule(state: String, detail: String) {
+    private fun renderCapsule(state: String, detail: String, thought: String) {
         val c = capsuleView ?: return
         when (state) {
             "running" -> {
-                c.text = if (detail.isNotBlank()) detail else "思考中"
+                // 命令优先：第一行命令，第二行思考
+                c.text = if (thought.isNotBlank()) "🔧 $detail\n💭 $thought" else "🔧 $detail"
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFF4176E6.toInt())
                 c.visibility = View.VISIBLE
             }
             "needsYou" -> {
-                c.text = "需要你：$detail"
+                c.text = if (thought.isNotBlank()) "⚠ $detail\n💭 $thought" else "⚠ $detail"
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFFF59E0B.toInt())
                 c.visibility = View.VISIBLE
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)

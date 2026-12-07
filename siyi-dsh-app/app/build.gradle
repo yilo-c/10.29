@@ -112,4 +112,7 @@ dependencies {
     // FloatingX：悬浮窗组件（边缘吸附/半隐藏/位置保存/动画），MIT
     implementation 'io.github.petterpx:floatingx-core:3.0.0'
     implementation 'io.github.petterpx:floatingx-system:3.0.0'
+
+    // 前台隐藏悬浮球需要 ProcessLifecycleOwner
+    implementation 'androidx.lifecycle:lifecycle-process:2.8.7'
 }

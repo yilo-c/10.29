@@ -66,6 +66,45 @@ object VaultApi {
         }
     }
 
+    /**
+     * 双击球：截屏+OCR → 存为笔记 → 打开 App 让 AI 分析。
+     * 对应官方 DSH 的 sendScreen()（截图进会话输入框）。
+     * 我们的会话在 WebView 里，无法直接注入输入框，所以走「笔记 + 打开App」路径：
+     * OCR 文本存成 source 笔记，用户在会话里说「分析最新截屏」即可（AI 能读到）。
+     */
+    fun sendScreenToChat(ctx: Context) {
+        toast(ctx, "正在截屏识别…")
+        io.execute {
+            val r = get("$BASE/screen-capture")
+            if (r == null || !r.optBoolean("ok")) {
+                toast(ctx, "截屏失败：" + (r?.optString("error") ?: "引擎未运行"))
+                return@execute
+            }
+            val text = r.optString("text", "")
+            if (text.isBlank()) { toast(ctx, "屏幕上没识别到文字"); return@execute }
+            val body = JSONObject().apply {
+                put("kind", "source")
+                put("title", "截屏识屏 " + java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(java.util.Date()))
+                put("tags", org.json.JSONArray().put("截屏").put("悬浮窗"))
+                put("folder", "速记")
+                put("body", "屏幕 OCR 文本（双击悬浮球采集）：\n\n" + text)
+            }
+            val saved = post("$BASE/save", body)
+            if (saved?.optBoolean("ok") == true) {
+                toast(ctx, "已存截屏笔记，打开App说「分析最新截屏」")
+                runCatching {
+                    ctx.startActivity(
+                        android.content.Intent(ctx, MainActivity::class.java)
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                            .putExtra("siyi_prompt", "分析我刚存的最新截屏笔记")
+                    )
+                }
+            } else {
+                toast(ctx, "保存失败：" + (saved?.optString("error") ?: "未知"))
+            }
+        }
+    }
+
     /** 读当前屏幕：走后端桥调 device_screen_read（无障碍树）。 */
     fun readScreen(ctx: Context) {
         io.execute {

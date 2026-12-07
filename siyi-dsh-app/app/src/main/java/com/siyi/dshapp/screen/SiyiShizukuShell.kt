@@ -57,11 +57,21 @@ object SiyiShizukuShell {
      * 用 screencap -p 直接写文件，避免通过管道传大字节流。
      */
     fun screencap(destPath: String): Pair<Boolean, String> {
-        val (code, out) = exec("screencap -p " + quote(destPath), 20000)
         val f = java.io.File(destPath)
-        // SIYI-FIX-20261207：以文件为准（实测 screencap 写出 378KB PNG 但 exitCode 报 -1）
-        val ok = f.exists() && f.length() > 1000
-        return ok to (if (ok) "ok " + f.length() + "B" else "exit=$code size=${if (f.exists()) f.length() else 0} $out".take(200))
+        runCatching { if (f.exists()) f.delete() }
+        val (code, out) = exec("screencap -p " + quote(destPath), 20000)
+        // SIYI-FIX2-20261207：ShizukuRemoteProcess 的 waitFor 可能提前返回，
+        // 必须轮询等文件写完且大小稳定。
+        var last = 0L
+        var stable = 0
+        repeat(40) {
+            val now = if (f.exists()) f.length() else 0L
+            if (now > 1000 && now == last) stable++ else stable = 0
+            last = now
+            if (stable >= 3) return true to "ok " + now + "B"
+            Thread.sleep(150)
+        }
+        return false to ("exit=$code size=$last " + out).take(200)
     }
 
     private fun quote(s: String): String = "'" + s.replace("'", "'\\''") + "'"

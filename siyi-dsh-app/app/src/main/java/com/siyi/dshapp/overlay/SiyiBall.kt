@@ -170,7 +170,7 @@ object SiyiBall {
             setPadding(dp(ctx, 16), dp(ctx, 8), dp(ctx, 16), dp(ctx, 8))
             maxWidth = dp(ctx, 240)
             ellipsize = android.text.TextUtils.TruncateAt.END
-            maxLines = 2
+            maxLines = 1
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(ctx, 16).toFloat()
                 setColor(0xE60F1115.toInt())
@@ -215,13 +215,13 @@ object SiyiBall {
         val c = capsuleView ?: return
         when (state) {
             "running" -> {
-                // 命令优先：第一行命令，第二行思考
-                c.text = if (thought.isNotBlank()) "🔧 $detail\n💭 $thought" else "🔧 $detail"
+                // 单行：只显示当前命令（思考不再显示，避免挤压）
+                c.text = "🔧 " + detail.ifBlank { "思考中" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFF4176E6.toInt())
                 c.visibility = View.VISIBLE
             }
             "needsYou" -> {
-                c.text = if (thought.isNotBlank()) "⚠ $detail\n💭 $thought" else "⚠ $detail"
+                c.text = "⚠ " + detail.ifBlank { "需要你处理" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFFF59E0B.toInt())
                 c.visibility = View.VISIBLE
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)

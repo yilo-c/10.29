@@ -16,7 +16,7 @@ if (siyiVersionFile.exists()) {
 
 android {
     namespace 'com.siyi.dshapp'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.siyi.dshapp"
@@ -103,15 +103,16 @@ dependencies {
 
     // ── 屏幕分析（2026-12-06）──────────────────────────────────
     // ML Kit 中文 OCR：本地识别屏幕文字，不花 token。
-    // 版本对齐官方 DSH（jackwener/DSH-Android, Apache-2.0）。
     implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'
 
     // 无障碍服务的协程支持（OCR 识别是异步的）
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0'
 
-    // FloatingX：悬浮窗组件（边缘吸附/半隐藏/位置保存/动画）
-    // MIT 许可，社区维护。3.0 为重写版，API 与 2.x 不兼容。
-    implementation 'io.github.petterpx.floatingx-core:3.0.0'
-    implementation 'io.github.petterpx.floatingx-system:3.0.0'
+    // FloatingX：悬浮窗组件（边缘吸附/半隐藏/位置保存/动画），MIT
+    implementation 'io.github.petterpx:floatingx-core:3.0.0'
+    implementation 'io.github.petterpx:floatingx-system:3.0.0'
+
+    // 前台隐藏悬浮球需要 ProcessLifecycleOwner（官方 DSH 同款做法）
+    implementation 'androidx.lifecycle:lifecycle-process:2.8.7'
 }

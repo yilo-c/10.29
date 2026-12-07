@@ -76,22 +76,13 @@ object SiyiBall {
     }
 
     /** 球本体：点击展开面板。 */
+    /** 用 LayoutInflater 从 XML inflate，保证测量正确。 */
     private fun buildBall(ctx: Context): View {
-        val ball = TextView(ctx).apply {
-            text = "记"
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setTextColor(0xFFFFFFFF.toInt())
-            val px = dp(ctx, 48)
-            layoutParams = android.view.ViewGroup.LayoutParams(px, px)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xE62F6FED.toInt())
-            }
-            alpha = 0.92f
-        }
-        ball.setOnClickListener { togglePanel(ctx, ball) }
-        return ball
+        val v = android.view.LayoutInflater.from(ctx)
+            .inflate(com.siyi.dshapp.R.layout.siyi_ball, null, false)
+        v.findViewById<View>(com.siyi.dshapp.R.id.siyi_ball_view)
+            ?.setOnClickListener { togglePanel(ctx, v) }
+        return v
     }
 
     /** 点球时用 Android 原生 PopupWindow 显示面板，不嵌进球容器。 */

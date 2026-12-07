@@ -57,6 +57,7 @@ object SiyiBall {
         FloatingX.install(TAG) {
             // 内容：一个圆球 + 展开面板（都用原生 View，不用 WebView 省内存）
             view { c -> buildBall(c) }
+            // 固定容器尺寸，避免面板 GONE 时测量成 0
             // 初始位置：右侧偏上
             anchor(FxGravity.CENTER_END, 8f, 0f)
             margin(left = 4f, right = 4f, top = 60f, bottom = 60f)
@@ -76,30 +77,35 @@ object SiyiBall {
 
     /** 球本体：点击展开面板。 */
     private fun buildBall(ctx: Context): View {
-        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val ball = TextView(ctx).apply {
             text = "记"
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(0xFFFFFFFF.toInt())
-            val px = dp(ctx, 44)
-            layoutParams = LinearLayout.LayoutParams(px, px)
+            val px = dp(ctx, 48)
+            layoutParams = android.view.ViewGroup.LayoutParams(px, px)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(0xE62F6FED.toInt())
             }
-            alpha = 0.9f
+            alpha = 0.92f
         }
-        val panel = buildPanel(ctx)
-        panel.visibility = View.GONE
-        ball.setOnClickListener {
-            panel.visibility = if (panel.visibility == View.GONE) View.VISIBLE else View.GONE
-        }
-        root.addView(ball)
-        root.addView(panel)
-        return root
+        ball.setOnClickListener { togglePanel(ctx, ball) }
+        return ball
     }
 
+    /** 点球时用 Android 原生 PopupWindow 显示面板，不嵌进球容器。 */
+    private fun togglePanel(ctx: Context, anchor: View) {
+        if (panelPopup?.isShowing == true) { panelPopup?.dismiss(); panelPopup = null; return }
+        val col = buildPanel(ctx)
+        val pop = android.widget.PopupWindow(col, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+            android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
+        pop.isOutsideTouchable = true
+        pop.showAsDropDown(anchor, 0, dp(ctx, 6))
+        panelPopup = pop
+    }
+
+    private var panelPopup: android.widget.PopupWindow? = null
     /** 展开面板：业务全部走 VaultApi（HTTP → JS 插件）。 */
     private fun buildPanel(ctx: Context): View {
         val col = LinearLayout(ctx).apply {

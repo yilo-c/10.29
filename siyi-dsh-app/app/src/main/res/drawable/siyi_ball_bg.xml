@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 官方 DSH 同款：深色圆底 + 鲸鱼 logo（Apache-2.0, jackwener/DSH-Android） -->
+<!-- 60dp 球：鲸鱼 36dp，四周留 12dp -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape android:shape="oval"><solid android:color="#E60F1115"/></shape></item>
-    <item android:inset="12dp" android:drawable="@drawable/ic_stat_dsh"/>
+    <item android:gravity="center" android:width="36dp" android:height="36dp"
+        android:drawable="@drawable/ic_stat_dsh"/>
 </layer-list>

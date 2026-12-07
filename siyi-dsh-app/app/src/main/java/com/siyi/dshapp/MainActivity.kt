@@ -68,12 +68,6 @@ class MainActivity : AppCompatActivity() {
         runCatching { web.evaluateJavascript(js, null) }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        ballIntentHandled = false
-        handler.postDelayed({ handleBallIntent() }, 600)
-    }
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -718,6 +712,10 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
+        // SIYI-BALL-20261207：悬浮球 extras（语音/预填）
+        setIntent(intent)
+        ballIntentHandled = false
+        handler.postDelayed({ handleBallIntent() }, 600)
     }
 
     /** 接收别的 App 分享进来的文本/图片，写入剪贴板并记入日志，供 AI 读取。 */

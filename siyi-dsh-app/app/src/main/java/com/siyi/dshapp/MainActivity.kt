@@ -31,6 +31,60 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
 
+    // SIYI-BALL-20261207：悬浮球长按（语音）/双击截屏（预填提示）带来的 extras。
+    // 页面就绪后执行一次；onNewIntent 时若页面已加载则立即执行。
+    private var ballIntentHandled = false
+    private fun handleBallIntent() {
+        if (ballIntentHandled) return
+        val i = intent ?: return
+        val voice = i.getBooleanExtra("siyi_voice", false)
+        val prompt = i.getStringExtra("siyi_prompt")
+        if (!voice && prompt.isNullOrBlank()) return
+        ballIntentHandled = true
+        i.removeExtra("siyi_voice"); i.removeExtra("siyi_prompt")
+        if (voice) {
+            // 唤起系统语音识别，结果注入会话输入框
+            runCatching {
+                val vi = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "说出你的任务")
+                startActivityForResult(vi, 7301)
+            }.onFailure { android.widget.Toast.makeText(this, "设备不支持语音识别", android.widget.Toast.LENGTH_SHORT).show() }
+        } else if (!prompt.isNullOrBlank()) {
+            injectPrompt(prompt)
+        }
+    }
+
+    /** 把文本写进 DSH 会话输入框（contenteditable/textarea 都试）。 */
+    private fun injectPrompt(text: String) {
+        val esc = org.json.JSONObject.quote(text)
+        val js = "(function(){var t=" + esc + ";" +
+            "var el=document.querySelector('textarea,[contenteditable=true]');" +
+            "if(!el)return 'no-input';" +
+            "if(el.tagName==='TEXTAREA'){var s=Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype,'value').set;s.call(el,t);el.dispatchEvent(new Event('input',{bubbles:true}));}" +
+            "else{el.focus();document.execCommand('insertText',false,t);}" +
+            "return 'ok';})()"
+        runCatching { web.evaluateJavascript(js, null) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        ballIntentHandled = false
+        handler.postDelayed({ handleBallIntent() }, 600)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 7301 && resultCode == RESULT_OK) {
+            val text = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!text.isNullOrBlank()) injectPrompt(text)
+        }
+    }
+
+
 
     private companion object {
         private const val KEY_LOADED_URL = "siyi.loadedUrl"
@@ -318,6 +372,7 @@ class MainActivity : AppCompatActivity() {
                     // 所以这里在每次页面加载完成后，主动确认一次属性在不在；
                     // 不在就补上（等价于重跑补丁的 ensure）。
                     handler.postDelayed({ ensureLayoutPatch() }, 1200)
+                    handler.postDelayed({ handleBallIntent() }, 1500)
                     handler.postDelayed({ ensureLayoutPatch() }, 4000)
                     // 诊断：确认补丁状态
                     for (d in longArrayOf(1500L, 8000L)) {

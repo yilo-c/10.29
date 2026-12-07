@@ -86,7 +86,7 @@ object SiyiBall {
             view { c -> buildContent(c) }
             anchor(FxGravity.CENTER_END, 8f, 0f)
             margin(left = 4f, right = 4f, top = 60f, bottom = 60f)
-            adsorb(FxAdsorb.horizontal(FxHalfHide(0.4f), true))
+            adsorb(FxAdsorb.horizontal(FxHalfHide(0.25f), true))
             persist(PrefsStorage(app))
             gesture { click = true; longPress = true }
             systemHost(app)
@@ -151,7 +151,7 @@ object SiyiBall {
         hidden = hide
         runCatching {
             FloatingX.controlOrNull(TAG)?.update {
-                adsorb(if (hide) FxAdsorb.horizontal(FxHalfHide(0.4f), true) else FxAdsorb.horizontal(null, true))
+                adsorb(if (hide) FxAdsorb.horizontal(FxHalfHide(0.25f), true) else FxAdsorb.horizontal(null, true))
             }
         }
     }

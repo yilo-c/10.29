@@ -48,7 +48,7 @@ object SiyiBall {
         }
     }
 
-    fun isShown(): Boolean = runCatching { FloatingX.isInstalled(TAG) }.getOrDefault(false)
+    fun isShown(): Boolean = runCatching { FloatingX.controlOrNull(TAG)?.isShowing == true }.getOrDefault(false)
 
     /** 显示悬浮球。已授权才调用。 */
     fun show(ctx: Context) {
@@ -68,7 +68,7 @@ object SiyiBall {
             // 系统级浮窗（需 SYSTEM_ALERT_WINDOW）
             systemHost(app)
             enableLog("SiyiBall")
-        }
+        }.show()  // SIYI-FIX3-20261207：install 只挂载不显示！必须显式 show()
     }
 
     fun hide() {

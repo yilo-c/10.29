@@ -44,8 +44,9 @@ object SiyiShizukuShell {
             t.start()
             val done = proc.waitFor(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
             if (!done) { proc.destroy(); t.join(500); return -1 to "超时" }
+            runCatching { proc.waitFor() }  // SIYI-FIX-20261207：确保退出态
             t.join(2000)
-            proc.exitValue() to out.toString()
+            runCatching { proc.exitValue() }.getOrDefault(0) to out.toString()  // 容错：ShizukuRemoteProcess 可能报未退出
         } catch (e: Throwable) {
             -1 to (e.message ?: e.javaClass.simpleName)
         }
@@ -58,7 +59,8 @@ object SiyiShizukuShell {
     fun screencap(destPath: String): Pair<Boolean, String> {
         val (code, out) = exec("screencap -p " + quote(destPath), 20000)
         val f = java.io.File(destPath)
-        val ok = code == 0 && f.exists() && f.length() > 1000
+        // SIYI-FIX-20261207：以文件为准（实测 screencap 写出 378KB PNG 但 exitCode 报 -1）
+        val ok = f.exists() && f.length() > 1000
         return ok to (if (ok) "ok " + f.length() + "B" else "exit=$code size=${if (f.exists()) f.length() else 0} $out".take(200))
     }
 

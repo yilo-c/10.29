@@ -190,15 +190,20 @@ object SiyiBall {
         // 用 WM 已测量好的实际宽度（setText 后 WRAP_CONTENT 窗口会自动重测），不主动 measure 以免干扰窗口布局。
         val capW = if (c.width > 0) c.width.coerceAtMost(maxW) else maxW
         val capH = if (c.height > 0) c.height else dp(c.context, 36)
-        // 球在屏幕右侧 → 胶囊放球左边；球在左侧 → 胶囊放球右边。
-        val onRight = p.x + ballW / 2f >= sw / 2f
-        lp.x = if (onRight) (p.x - capW - gap).toInt().coerceAtLeast(0)
-               else (p.x + ballW + gap).toInt().coerceAtMost(sw - capW)
-        // SIYI-ALIGN2-20261208：垂直居中对齐（球72dp vs 胶囊36dp，顶部对齐会视觉偏下；居中才是官方做法）。
-        lp.y = (p.y + (ballH - capH) / 2f).toInt().coerceAtLeast(0)
+        // SIYI-REALLOC-20261208：用球View的真实屏幕坐标定位（不是FloatingX逻辑坐标）。
+        // 诊断实证：半隐动画期间 fxPos 领先 realLoc 达16px，胶囊跟 fxPos 会跑到球前面，
+        // 表现为"胶囊在屏幕中间不跟球"。realLoc 是球真实渲染位置，跟它才对齐。
         val loc = IntArray(2)
         bv?.getLocationOnScreen(loc)
-        android.util.Log.i("SiyiCap", "fxPos=(" + p.x + "," + p.y + ") realLoc=(" + loc[0] + "," + loc[1] + ") ballWH=(" + ballW + "," + ballH + ") capLP=(" + lp.x + "," + lp.y + ") capWH=(" + capW + "," + capH + ")")
+        val realX = if (loc[0] != 0 || loc[1] != 0) loc[0].toFloat() else p.x
+        val realY = if (loc[0] != 0 || loc[1] != 0) loc[1].toFloat() else p.y
+        // 球在屏幕右侧 → 胶囊放球左边；球在左侧 → 胶囊放球右边。
+        val onRight = realX + ballW / 2f >= sw / 2f
+        lp.x = if (onRight) (realX - capW - gap).toInt().coerceAtLeast(0)
+               else (realX + ballW + gap).toInt().coerceAtMost(sw - capW)
+        // 垂直居中对齐（用真实球高）
+        lp.y = (realY + (ballH - capH) / 2f).toInt().coerceAtLeast(0)
+        android.util.Log.i("SiyiCap", "fxPos=(" + p.x + "," + p.y + ") realLoc=(" + realX + "," + realY + ") ballWH=(" + ballW + "," + ballH + ") capLP=(" + lp.x + "," + lp.y + ") capWH=(" + capW + "," + capH + ")")
         runCatching { w.updateViewLayout(c, lp) }
     }
 
@@ -240,6 +245,24 @@ object SiyiBall {
                 adsorb(if (hide) FxAdsorb.horizontal(FxHalfHide(0.25f), true) else FxAdsorb.horizontal(null, true))
             }
         }
+        // SIYI-SYNC-20261208：吸附动画期间每帧同步胶囊（FloatingX update 带动画，
+        // 只靠 onPositionChanged 不够——动画中间帧胶囊会脱离球）。持续600ms覆盖动画。
+        syncCapsuleFrames(0)
+    }
+
+    private val syncRunnable = object : Runnable {
+        override fun run() {
+            placeCapsule()
+            syncFramesLeft -= 1
+            if (syncFramesLeft > 0) main.postDelayed(this, 16)
+        }
+    }
+    private var syncFramesLeft = 0
+
+    private fun syncCapsuleFrames(frames: Int) {
+        main.removeCallbacks(syncRunnable)
+        syncFramesLeft = if (frames > 0) frames else 38 // 38帧 ≈ 600ms
+        main.post(syncRunnable)
     }
 
 

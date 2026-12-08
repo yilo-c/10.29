@@ -193,7 +193,11 @@ object SiyiBall {
                else (p.x + ballW + gap).toInt().coerceAtMost(sw - capW)
         // SIYI-TOPALIGN-20261208：用户要求顶部对齐（方案A）——胶囊顶=球顶，同一水平线。
         lp.y = p.y.toInt().coerceAtLeast(0)
-        android.util.Log.i("SiyiCap", "ball pos=(" + p.x + "," + p.y + ") ballW=" + ballW + " capWH=(" + capW + "," + capH + ") lp.xy=(" + lp.x + "," + lp.y + ") c.wh=(" + c.width + "," + c.height + ")")
+        // SIYI-DIAG-20261208：对比 FloatingX position vs 球View真实屏幕坐标
+        val bv = ballCtl.contentView
+        val loc = IntArray(2)
+        bv?.getLocationOnScreen(loc)
+        android.util.Log.i("SiyiCap", "fxPos=(" + p.x + "," + p.y + ") realLoc=(" + loc[0] + "," + loc[1] + ") ballWH=(" + (bv?.width ?: 0) + "," + (bv?.height ?: 0) + ") capLP=(" + lp.x + "," + lp.y + ") capWH=(" + capW + "," + capH + ")")
         runCatching { w.updateViewLayout(c, lp) }
     }
 

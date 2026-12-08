@@ -680,8 +680,10 @@ async function handleAgentStatus() {
       let lastTool = '', lastThought = ''
       let lastEndKind = null, lastEndTime = 0, lastEndDetail = ''
       let lastActivity = 0
+      let lastUserMsg = 0
       for (const ev of events) {
         if (ev.time > lastActivity) lastActivity = ev.time
+        if (ev.type === 'user/message') lastUserMsg = ev.time || Date.now()
         if (ev.type === 'turn/start') openTurn = true
         else if (ev.type === 'turn/end') {
           openTurn = false
@@ -715,9 +717,11 @@ async function handleAgentStatus() {
         const tool = [...pendingApprovals.values()][0]
         return { ok: true, state: 'needsYou', kind: 'approval', detail: String(tool || '有操作待批准').slice(0, 60), thought, sessionId: session.id }
       }
-      // SIYI-FIX-IDLE-20261208：只算最近60秒内有活动的会话，排除残留openTurn
+      // SIYI-FIX-IDLE2-20261208：只算「最近60秒活跃 + 最近120秒有用户消息」的会话。
+      // 排除纯工具调用的诊断/后台会话（它们没有 user/message），避免干扰悬浮球。
       const recentActive = (Date.now() - lastActivity) < 60000
-      if (openTurn && recentActive) {
+      const hasRecentUser = (Date.now() - lastUserMsg) < 120000
+      if (openTurn && recentActive && hasRecentUser) {
         runningCount++
         if (!sessionId) {
           sessionId = session.id; state = 'running'

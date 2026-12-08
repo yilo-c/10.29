@@ -1,16 +1,18 @@
 package com.siyi.dshapp.overlay
 
 import android.content.Context
+import android.graphics.PixelFormat
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
-import android.view.ViewConfiguration
+import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.TextView
 import com.petterp.floatingx.core.FloatingX
 import com.petterp.floatingx.core.FxControl
 import com.petterp.floatingx.core.FxListener
-import com.petterp.floatingx.core.gesture.FxDrag
 import com.petterp.floatingx.core.layout.FxAdsorb
 import com.petterp.floatingx.core.layout.FxAnchor
 import com.petterp.floatingx.core.layout.FxGravity
@@ -23,34 +25,37 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
- * 思忆集悬浮球（SIYI-CAPSULE-20261208）
- * FloatingX 3.0（MIT）+ 官方 DSH 交互与外观（Apache-2.0, jackwener/DSH-Android）
+ * 思忆集悬浮球（SIYI-NATIVE-CAPSULE-20261208）
  *
- * 双浮窗架构（对齐官方 FloatingBallService）：
- *   球窗   tag=siyi-ball   —— 可拖动、吸附、半隐、三手势
- *   胶囊窗 tag=siyi-capsule —— 独立窗，宽度按屏宽算（不受半隐压缩），不可拖动
- *   球拖动时通过 onDrag/onPositionChanged 实时同步胶囊位置。
+ * 分层移植官方 DSH FloatingBallService（Apache-2.0, jackwener/DSH-Android）：
+ *   球   = FloatingX（吸附/半隐/位置记忆/手势回调，比手写好）
+ *   胶囊 = 原生 WindowManager（照抄官方 addCapsule/placeCapsule，WRAP_CONTENT 自动随内容重 measure）
  *
- * 手势：单击=面板 / 双击=截屏OCR发会话 / 长按=语音任务
- * 半隐：贴边藏25%；触摸全显；5秒无动作缩回
- * 胶囊：/siyi-vault/agent-status 3秒轮询，单行显示当前命令（命令优先）
+ * 为什么胶囊不用 FloatingX：FloatingX 容器对 GONE view 初次 measure 成 0x0 后锁死，
+ * 宽度永远不变。原生 WM 的 WRAP_CONTENT 窗口在 setText 后系统自动重测量——官方就是这么做的。
+ *
+ * 数据源：/siyi-vault/agent-status（JS 判定 running/needsYou/idle + 命令摘要），薄壳不碰内核。
  */
 object SiyiBall {
 
     private const val TAG = "siyi-ball"
-    private const val TAG_CAP = "siyi-capsule"
     private const val PREFS = "siyi_ball_pos"
     private const val IDLE_HIDE_MS = 5000L
     private const val POLL_MS = 3000L
 
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
-    private var capsuleView: TextView? = null
     private var ballView: ImageView? = null
     private var hidden = false
     private var lastState = ""
+
+    // 原生 WM 胶囊（照抄官方）
+    private var wm: WindowManager? = null
+    private var capsule: TextView? = null
+    private var capsuleAdded = false
 
     private val hideRunnable = Runnable { setHalfHide(true) }
     private val pollRunnable = object : Runnable {
@@ -79,6 +84,7 @@ object SiyiBall {
     fun show(ctx: Context) {
         if (FloatingX.isInstalled(TAG)) return
         val app = ctx.applicationContext
+        wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val control = FloatingX.install(TAG) {
             view { c -> buildBall(c) }
             anchor(FxGravity.CENTER_END, 8f, 0f)
@@ -94,7 +100,7 @@ object SiyiBall {
             override fun onClick(control: FxControl, view: View) {
                 reveal()
                 val now = android.os.SystemClock.elapsedRealtime()
-                val window = ViewConfiguration.getDoubleTapTimeout().toLong()
+                val window = android.view.ViewConfiguration.getDoubleTapTimeout().toLong()
                 if (now - lastClick < window) {
                     lastClick = 0; dismissPanel(); VaultApi.sendScreenToChat(app)
                 } else {
@@ -108,12 +114,12 @@ object SiyiBall {
                 dismissPanel(); openMain(app, voice = true)
             }
             override fun onDragStart(control: FxControl) { reveal() }
-            override fun onDrag(control: FxControl, x: Float, y: Float) { syncCapsule(control) }
-            override fun onDragEnd(control: FxControl, x: Float, y: Float) { syncCapsule(control); scheduleHide() }
-            override fun onPositionChanged(control: FxControl, anchor: FxAnchor) { syncCapsule(control) }
+            override fun onDrag(control: FxControl, x: Float, y: Float) { placeCapsule() }
+            override fun onDragEnd(control: FxControl, x: Float, y: Float) { placeCapsule(); scheduleHide() }
+            override fun onPositionChanged(control: FxControl, anchor: FxAnchor) { placeCapsule() }
         })
         control.show()
-        installCapsule(app)
+        addCapsule(app)
         hidden = true
         scheduleHide()
         main.post(pollRunnable)
@@ -123,49 +129,69 @@ object SiyiBall {
         main.removeCallbacks(hideRunnable)
         main.removeCallbacks(pollRunnable)
         dismissPanel()
+        removeCapsule()
         runCatching { FloatingX.uninstall(TAG) }
-        runCatching { FloatingX.uninstall(TAG_CAP) }
-        capsuleView = null; ballView = null
+        ballView = null
     }
 
-    // ── 独立胶囊窗（宽度按屏宽，不受半隐压缩）────────────────────
+    // ── 原生 WM 胶囊（照抄官方 addCapsule / placeCapsule）────────
 
-    private fun installCapsule(app: Context) {
-        if (FloatingX.isInstalled(TAG_CAP)) return
-        FloatingX.install(TAG_CAP) {
-            view { c -> buildCapsule(c) }
-            anchor(FxGravity.CENTER_END, 0f, 0f)
-            margin(left = 4f, right = 4f, top = 60f, bottom = 60f)
-            adsorb(FxAdsorb.none())
-            gesture { click = false; longPress = false; drag = FxDrag.DISABLED; touchable = false }
-            systemHost(app)
-        }.hide()   // 初始隐藏，有状态才显示
-    }
-
-    /** 把胶囊定位到球左侧，宽度按屏幕算（官方同款 min(240dp, 屏宽-球宽-32dp)）。 */
-    private fun syncCapsule(ballControl: FxControl) {
-        val cap = FloatingX.controlOrNull(TAG_CAP) ?: return
-        val c = capsuleView ?: return
-        val app = ballControl.host.context
-        val wm = app.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
-        val sw = if (android.os.Build.VERSION.SDK_INT >= 30)
-            wm.currentWindowMetrics.bounds.width()
-        else @Suppress("DEPRECATION") android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }.widthPixels
-        val ballW = dp(app, 60)
-        val maxW = minOf(dp(app, 300), sw - ballW - dp(app, 40))
-        c.maxWidth = maxW
-        val p = ballControl.position     // 球左上角屏幕坐标
-        // 胶囊放在球左边：x = 球x - 胶囊宽 - gap；胶囊宽未知时用 maxWidth 估
-        val capW = if (c.width > 0) c.width.coerceAtMost(maxW) else maxW
-        if (capW > 0) {
-            val gap = dp(app, 6)
-            val targetX = (p.x - capW.toFloat() - gap.toFloat()).coerceAtLeast(dp(app, 4).toFloat())
-            val targetY = p.y + (ballW - c.height).toFloat() / 2f
-            cap.moveTo(targetX.toFloat(), targetY.toFloat(), false)
+    private fun addCapsule(ctx: Context) {
+        if (capsuleAdded) return
+        val c = TextView(ctx).apply {
+            setTextColor(0xFFFFFFFF.toInt())
+            textSize = 13f
+            setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(ctx, 16), 0, dp(ctx, 16), 0)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(ctx, 16).toFloat()
+                setColor(0xE60F1115.toInt())
+                setStroke(dp(ctx, 1), 0xFF4176E6.toInt())
+            }
+            visibility = View.GONE
         }
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, dp(ctx, 36),
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.START }
+        runCatching { wm?.addView(c, lp); capsuleAdded = true }
+        capsule = c
     }
 
-    // ── 内容 ────────────────────────────────────────────────────
+    private fun removeCapsule() {
+        val c = capsule ?: return
+        runCatching { if (capsuleAdded) wm?.removeView(c) }
+        capsuleAdded = false; capsule = null
+    }
+
+    /** 照抄官方 placeCapsule：胶囊在球旁边有空间的一侧，宽度按屏宽算。 */
+    private fun placeCapsule() {
+        val c = capsule ?: return
+        val w = wm ?: return
+        if (!capsuleAdded || c.visibility != View.VISIBLE) return
+        val ballCtl = FloatingX.controlOrNull(TAG) ?: return
+        val p = ballCtl.position
+        val sw = screenWidth(w)
+        val ballW = dp(c.context, 60)
+        val gap = dp(c.context, 6)
+        val lp = c.layoutParams as? WindowManager.LayoutParams ?: return
+        val onRight = p.x + ballW / 2 >= sw / 2
+        lp.gravity = Gravity.TOP or if (onRight) Gravity.END else Gravity.START
+        lp.x = if (onRight) (sw - p.x.toInt() + gap) else (p.x.toInt() + ballW + gap)
+        lp.y = p.y.toInt() + (ballW - lp.height) / 2
+        c.maxWidth = minOf(dp(c.context, 300), sw - ballW - dp(c.context, 40))
+        runCatching { w.updateViewLayout(c, lp) }
+    }
+
+    private fun screenWidth(w: WindowManager): Int =
+        if (Build.VERSION.SDK_INT >= 30) w.currentWindowMetrics.bounds.width()
+        else @Suppress("DEPRECATION") android.util.DisplayMetrics().also { w.defaultDisplay.getRealMetrics(it) }.widthPixels
+
+    // ── 球内容 ──────────────────────────────────────────────────
 
     private fun buildBall(ctx: Context): View {
         val ball = android.view.LayoutInflater.from(ctx)
@@ -174,30 +200,7 @@ object SiyiBall {
         return ball
     }
 
-    private fun buildCapsule(ctx: Context): View {
-        val c = TextView(ctx).apply {
-            // 关键：必须 VISIBLE + 有文本 + 固定最小宽度，否则窗口初次 measure 成 0x0 后锁死。
-            // 对齐官方 addCapsule()：创建时就是有尺寸的 TextView，隐藏靠 cap.hide() 管理。
-            text = "🔧 准备中"
-            visibility = View.VISIBLE
-            textSize = 13f
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(dp(ctx, 20), dp(ctx, 10), dp(ctx, 20), dp(ctx, 10))
-            minWidth = dp(ctx, 120)
-            maxWidth = dp(ctx, 300)
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            maxLines = 1
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(ctx, 18).toFloat()
-                setColor(0xE60F1115.toInt())
-                setStroke(dp(ctx, 1), 0xFF4176E6.toInt())
-            }
-        }
-        capsuleView = c
-        return c
-    }
-
-    // ── 动态半隐：触摸全显，5 秒无动作缩回 ─────────────────────
+    // ── 动态半隐 ────────────────────────────────────────────────
 
     private fun reveal() {
         main.removeCallbacks(hideRunnable)
@@ -241,11 +244,10 @@ object SiyiBall {
     }
 
     private fun renderCapsule(state: String, detail: String) {
-        val c = capsuleView ?: return
-        val cap = FloatingX.controlOrNull(TAG_CAP) ?: return
+        val c = capsule ?: return
         val show = state == "running" || state == "needsYou"
         if (!show) {
-            cap.hide()
+            c.visibility = View.GONE
             ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
             return
         }
@@ -261,21 +263,13 @@ object SiyiBall {
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
             }
         }
-        // 宽度按当前文本动态设置（WRAP_CONTENT + maxWidth），再通知窗口重新测量。
-        c.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(c.maxWidth, android.view.View.MeasureSpec.AT_MOST),
-            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
-        )
-        cap.show()
-        cap.updateContent { }
-        c.post { FloatingX.controlOrNull(TAG)?.let { syncCapsule(it) } }
-        FloatingX.controlOrNull(TAG)?.let { syncCapsule(it) }
+        c.visibility = View.VISIBLE
+        placeCapsule()
     }
 
     // ── 快捷面板 ────────────────────────────────────────────────
 
     private var panelPopup: android.widget.PopupWindow? = null
-
     private fun dismissPanel() { runCatching { panelPopup?.dismiss() }; panelPopup = null }
 
     private fun togglePanel(ctx: Context, anchor: View) {

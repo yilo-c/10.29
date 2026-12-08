@@ -49,6 +49,7 @@ object SiyiBall {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private var ballView: ImageView? = null
+    private var pulse: android.animation.ObjectAnimator? = null
     private var hidden = false
     private var lastState = ""
 
@@ -56,8 +57,6 @@ object SiyiBall {
     private var wm: WindowManager? = null
     private var capsule: TextView? = null
     private var capsuleAdded = false
-    private var border: android.view.View? = null
-    private var borderAdded = false
 
     private val hideRunnable = Runnable { setHalfHide(true) }
     private val pollRunnable = object : Runnable {
@@ -132,7 +131,6 @@ object SiyiBall {
         main.removeCallbacks(pollRunnable)
         dismissPanel()
         removeCapsule()
-        hideBorder()
         runCatching { FloatingX.uninstall(TAG) }
         ballView = null
     }
@@ -182,58 +180,20 @@ object SiyiBall {
         val ballW = dp(c.context, 60)
         val gap = dp(c.context, 6)
         val lp = c.layoutParams as? WindowManager.LayoutParams ?: return
-        val onRight = p.x + ballW / 2 >= sw / 2
-        lp.gravity = Gravity.TOP or if (onRight) Gravity.END else Gravity.START
-        lp.x = if (onRight) (sw - p.x.toInt() + gap) else (p.x.toInt() + ballW + gap)
-        // SIYI-FIX-20261208：用固定胶囊高度算 Y（lp.height 刚 VISIBLE 时可能为0导致偏下）
-        val capH = dp(c.context, 36)
-        lp.y = p.y.toInt() + (ballW - capH) / 2
-        c.maxWidth = minOf(dp(c.context, 300), sw - ballW - dp(c.context, 40))
+        // SIYI-FIX2-20261208：全程绝对坐标（TOP|START），不再混用 END gravity —— 之前 END 下 lp.x 是「距右边缘偏移」，与绝对X叠加导致胶囊错位/下移。
+        lp.gravity = Gravity.TOP or Gravity.START
+        val maxW = minOf(dp(c.context, 300), sw - ballW - dp(c.context, 40))
+        c.maxWidth = maxW
+        // 用 WM 已测量好的实际宽度（setText 后 WRAP_CONTENT 窗口会自动重测），不主动 measure 以免干扰窗口布局。
+        val capW = if (c.width > 0) c.width.coerceAtMost(maxW) else maxW
+        val capH = if (c.height > 0) c.height else dp(c.context, 36)
+        // 球在屏幕右侧 → 胶囊放球左边；球在左侧 → 胶囊放球右边。
+        val onRight = p.x + ballW / 2f >= sw / 2f
+        lp.x = if (onRight) (p.x - capW - gap).toInt().coerceAtLeast(0)
+               else (p.x + ballW + gap).toInt().coerceAtMost(sw - capW)
+        // Y 与球居中对齐（用实测胶囊高度，不再用可能为0的 lp.height）。
+        lp.y = (p.y + (ballW - capH) / 2f).toInt().coerceAtLeast(0)
         runCatching { w.updateViewLayout(c, lp) }
-    }
-
-    // ── 控制边框（照抄官方 ControlBorder，纯 Canvas，零内核耦合）──
-
-    private fun showBorder(ctx: Context) {
-        if (borderAdded) return
-        val w = wm ?: return
-        val b = ControlBorder(ctx)
-        val sw = screenWidth(w)
-        val sh = if (Build.VERSION.SDK_INT >= 30) w.currentWindowMetrics.bounds.height()
-            else @Suppress("DEPRECATION") android.util.DisplayMetrics().also { w.defaultDisplay.getRealMetrics(it) }.heightPixels
-        val lp = WindowManager.LayoutParams(sw, sh,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START }
-        runCatching { w.addView(b, lp); borderAdded = true }
-        border = b
-    }
-
-    private fun hideBorder() {
-        val b = border ?: return
-        runCatching { if (borderAdded) wm?.removeView(b) }
-        borderAdded = false; border = null
-    }
-
-    private class ControlBorder(context: Context) : View(context) {
-        private val density = resources.displayMetrics.density
-        private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = 10 * density
-            color = 0xFF4176E6.toInt(); alpha = 120
-            maskFilter = android.graphics.BlurMaskFilter(6 * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE; strokeWidth = 3 * density; color = 0xFF4176E6.toInt()
-        }
-        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
-        override fun onDraw(canvas: android.graphics.Canvas) {
-            val r = (if (Build.VERSION.SDK_INT >= 31) rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() else null) ?: (16 * density)
-            val i = line.strokeWidth / 2
-            canvas.drawRoundRect(i, i, width - i, height - i, r, r, glow)
-            canvas.drawRoundRect(i, i, width - i, height - i, r, r, line)
-        }
     }
 
     private fun screenWidth(w: WindowManager): Int =
@@ -272,6 +232,26 @@ object SiyiBall {
         }
     }
 
+
+    // ── 球自身光晕呼吸动画（官方 show() 同款）────────────────────
+
+    private fun startPulse() {
+        val v = ballView ?: return
+        if (pulse != null) return
+        pulse = android.animation.ObjectAnimator.ofFloat(v, View.ALPHA, 0.85f, 0.45f).apply {
+            duration = 900
+            repeatMode = android.animation.ValueAnimator.REVERSE
+            repeatCount = android.animation.ValueAnimator.INFINITE
+            start()
+        }
+    }
+
+    private fun stopPulse() {
+        pulse?.cancel()
+        pulse = null
+        ballView?.alpha = 0.85f
+    }
+
     // ── 状态轮询 ────────────────────────────────────────────────
 
     private fun pollStatus() {
@@ -297,21 +277,24 @@ object SiyiBall {
         val show = state == "running" || state == "needsYou"
         if (!show) {
             c.visibility = View.GONE
-            hideBorder()
+            stopPulse()
             ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+            ballView?.alpha = 0.85f
             return
         }
-        showBorder(c.context)
         when (state) {
             "running" -> {
                 c.text = "🔧 " + detail.ifBlank { "思考中" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFF4176E6.toInt())
-                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                // 官方同款：工作中用蓝色描边球 + alpha 呼吸动画（球自身光晕，不是全屏边框）
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_working)
+                startPulse()
             }
             "needsYou" -> {
                 c.text = "⚠ " + detail.ifBlank { "需要你处理" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFFF59E0B.toInt())
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
+                stopPulse()
             }
         }
         c.visibility = View.VISIBLE

@@ -634,6 +634,35 @@ function unwrapBridge(res) {
 // 判定逻辑参考官方 DSH-Android AgentStatus.kt（Apache-2.0）：
 //   待回答问题/待批准 → needsYou；有开放 turn → running；否则 idle。
 // 数据全部来自引擎自身服务（sessions + userQuestions 投影 + 事件尾部扫描），零新增契约。
+// 从事件里提取一行可读摘要（命令优先，思考兜底）。
+function siyiToolLine(ev) {
+  const d = ev.data || {}
+  // SIYI-FIX-20261208：真实事件里 description/command/url 藏在 arguments（JSON字符串）里，
+  // 顶层只有 name/callId。必须先 parse arguments，否则永远 fallback 到工具名（如 "bash"）。
+  let args = {}
+  if (typeof d.arguments === 'string') { try { args = JSON.parse(d.arguments) } catch {} }
+  else if (d.arguments && typeof d.arguments === 'object') args = d.arguments
+  const desc = args.description || d.description
+  if (typeof desc === 'string' && desc.trim()) return desc.trim().replace(/\s+/g, ' ')
+  const cmd = args.command || d.command
+  if (typeof cmd === 'string' && cmd.trim()) return '执行 ' + cmd.trim().split('\n')[0].slice(0, 50)
+  const url = args.url || d.url
+  if (typeof url === 'string' && url.trim()) {
+    try { return '抓取 ' + new URL(url).hostname } catch { return '抓取网页' }
+  }
+  return d.name || d.tool || '工具调用'
+}
+function siyiThoughtLine(ev) {
+  const m = (ev.data && ev.data.message) || {}
+  const c = Array.isArray(m.content) ? m.content : []
+  for (const x of c) {
+    if (x && x.type === 'text' && typeof x.text === 'string' && x.text.trim()) {
+      return x.text.trim().split('\n').map(l => l.replace(/^[#>*\-\d.\s]+/, '').trim()).find(Boolean) || ''
+    }
+  }
+  return ''
+}
+
 async function handleAgentStatus() {
   const ctx = __alarmCtx.current
   if (!ctx) return { ok: false, error: '插件上下文未就绪' }
@@ -641,18 +670,21 @@ async function handleAgentStatus() {
     const sessions = ctx.get('sessions', false)
     if (!sessions || typeof sessions.list !== 'function') return { ok: false, error: 'sessions 服务不可用' }
     const projections = ctx.get('sessionProjections', false)
-    let state = 'idle', detail = '', sessionId = null, runningCount = 0
+    let state = 'idle', detail = '', thought = '', sessionId = null, runningCount = 0
     for (const session of sessions.list()) {
-      // 只看最近 40 条事件，够判定 turn 开闭与待批准
-      const from = Math.max(0, session.seq - 40)
+      // 最近 60 条：覆盖一个完整 step 的 call/result/message
+      const from = Math.max(0, session.seq - 60)
       const events = session.snapshotEvents(from)
       let openTurn = false
       const pendingApprovals = new Map()
+      let lastTool = '', lastThought = ''
       for (const ev of events) {
         if (ev.type === 'turn/start') openTurn = true
         else if (ev.type === 'turn/end') openTurn = false
         else if (ev.type === 'approval/asked') pendingApprovals.set(ev.data && ev.data.id, ev.data && ev.data.toolName)
         else if (ev.type === 'approval/decided') pendingApprovals.delete(ev.data && ev.data.id)
+        else if (ev.type === 'tool/call') lastTool = siyiToolLine(ev)
+        else if (ev.type === 'assistant/message') { const t = siyiThoughtLine(ev); if (t) lastThought = t }
       }
       // 待回答问题（投影 wire view: {active, settled}）
       let activeQuestions = []
@@ -666,21 +698,28 @@ async function handleAgentStatus() {
       if (activeQuestions.length > 0) {
         const first = activeQuestions[0]
         const text = first && first.questions && first.questions[0] && first.questions[0].text
-        return { ok: true, state: 'needsYou', kind: 'question', detail: String(text || '有问题待回答').slice(0, 60), sessionId: session.id }
+        return { ok: true, state: 'needsYou', kind: 'question', detail: String(text || '有问题待回答').slice(0, 60), thought, sessionId: session.id }
       }
       if (pendingApprovals.size > 0) {
         const tool = [...pendingApprovals.values()][0]
-        return { ok: true, state: 'needsYou', kind: 'approval', detail: String(tool || '有操作待批准').slice(0, 60), sessionId: session.id }
+        return { ok: true, state: 'needsYou', kind: 'approval', detail: String(tool || '有操作待批准').slice(0, 60), thought, sessionId: session.id }
       }
-      if (openTurn) { runningCount++; if (!sessionId) { sessionId = session.id; state = 'running' } }
+      if (openTurn) {
+        runningCount++
+        if (!sessionId) {
+          sessionId = session.id; state = 'running'
+          // 命令优先 → detail 用工具摘要；thought 用 AI 文本
+          detail = lastTool || '思考中'
+          thought = lastThought
+        }
+      }
     }
-    if (state === 'running') detail = runningCount > 1 ? runningCount + ' 个会话运行中' : '思考中'
-    return { ok: true, state, detail, sessionId, runningCount }
+    if (state === 'running' && runningCount > 1) detail = runningCount + ' 个会话 · ' + detail
+    return { ok: true, state, detail: String(detail).slice(0, 60), thought: String(thought).slice(0, 60), sessionId, runningCount }
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) }
   }
 }
-
 async function handleAndroidStatus() {
   const out = { ok: true, at: new Date().toISOString() }
 

@@ -56,6 +56,8 @@ object SiyiBall {
     private var wm: WindowManager? = null
     private var capsule: TextView? = null
     private var capsuleAdded = false
+    private var border: android.view.View? = null
+    private var borderAdded = false
 
     private val hideRunnable = Runnable { setHalfHide(true) }
     private val pollRunnable = object : Runnable {
@@ -130,6 +132,7 @@ object SiyiBall {
         main.removeCallbacks(pollRunnable)
         dismissPanel()
         removeCapsule()
+        hideBorder()
         runCatching { FloatingX.uninstall(TAG) }
         ballView = null
     }
@@ -182,9 +185,55 @@ object SiyiBall {
         val onRight = p.x + ballW / 2 >= sw / 2
         lp.gravity = Gravity.TOP or if (onRight) Gravity.END else Gravity.START
         lp.x = if (onRight) (sw - p.x.toInt() + gap) else (p.x.toInt() + ballW + gap)
-        lp.y = p.y.toInt() + (ballW - lp.height) / 2
+        // SIYI-FIX-20261208：用固定胶囊高度算 Y（lp.height 刚 VISIBLE 时可能为0导致偏下）
+        val capH = dp(c.context, 36)
+        lp.y = p.y.toInt() + (ballW - capH) / 2
         c.maxWidth = minOf(dp(c.context, 300), sw - ballW - dp(c.context, 40))
         runCatching { w.updateViewLayout(c, lp) }
+    }
+
+    // ── 控制边框（照抄官方 ControlBorder，纯 Canvas，零内核耦合）──
+
+    private fun showBorder(ctx: Context) {
+        if (borderAdded) return
+        val w = wm ?: return
+        val b = ControlBorder(ctx)
+        val sw = screenWidth(w)
+        val sh = if (Build.VERSION.SDK_INT >= 30) w.currentWindowMetrics.bounds.height()
+            else @Suppress("DEPRECATION") android.util.DisplayMetrics().also { w.defaultDisplay.getRealMetrics(it) }.heightPixels
+        val lp = WindowManager.LayoutParams(sw, sh,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.START }
+        runCatching { w.addView(b, lp); borderAdded = true }
+        border = b
+    }
+
+    private fun hideBorder() {
+        val b = border ?: return
+        runCatching { if (borderAdded) wm?.removeView(b) }
+        borderAdded = false; border = null
+    }
+
+    private class ControlBorder(context: Context) : View(context) {
+        private val density = resources.displayMetrics.density
+        private val glow = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = 10 * density
+            color = 0xFF4176E6.toInt(); alpha = 120
+            maskFilter = android.graphics.BlurMaskFilter(6 * density, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE; strokeWidth = 3 * density; color = 0xFF4176E6.toInt()
+        }
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            val r = (if (Build.VERSION.SDK_INT >= 31) rootWindowInsets?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() else null) ?: (16 * density)
+            val i = line.strokeWidth / 2
+            canvas.drawRoundRect(i, i, width - i, height - i, r, r, glow)
+            canvas.drawRoundRect(i, i, width - i, height - i, r, r, line)
+        }
     }
 
     private fun screenWidth(w: WindowManager): Int =
@@ -248,9 +297,11 @@ object SiyiBall {
         val show = state == "running" || state == "needsYou"
         if (!show) {
             c.visibility = View.GONE
+            hideBorder()
             ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
             return
         }
+        showBorder(c.context)
         when (state) {
             "running" -> {
                 c.text = "🔧 " + detail.ifBlank { "思考中" }

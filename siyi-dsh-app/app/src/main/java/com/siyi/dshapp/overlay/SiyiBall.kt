@@ -177,7 +177,10 @@ object SiyiBall {
         val ballCtl = FloatingX.controlOrNull(TAG) ?: return
         val p = ballCtl.position
         val sw = screenWidth(w)
-        val ballW = dp(c.context, 72)
+        // SIYI-ALIGN-20261208：用球View真实尺寸（不再硬编码），inflate丢params问题导致的尺寸偏差得到修正。
+        val bv = ballCtl.contentView
+        val ballW = (bv?.width?.takeIf { it > 0 } ?: dp(c.context, 72))
+        val ballH = (bv?.height?.takeIf { it > 0 } ?: ballW)
         val gap = dp(c.context, 6)
         val lp = c.layoutParams as? WindowManager.LayoutParams ?: return
         // SIYI-FIX2-20261208：全程绝对坐标（TOP|START），不再混用 END gravity —— 之前 END 下 lp.x 是「距右边缘偏移」，与绝对X叠加导致胶囊错位/下移。
@@ -191,13 +194,11 @@ object SiyiBall {
         val onRight = p.x + ballW / 2f >= sw / 2f
         lp.x = if (onRight) (p.x - capW - gap).toInt().coerceAtLeast(0)
                else (p.x + ballW + gap).toInt().coerceAtMost(sw - capW)
-        // SIYI-TOPALIGN-20261208：用户要求顶部对齐（方案A）——胶囊顶=球顶，同一水平线。
-        lp.y = p.y.toInt().coerceAtLeast(0)
-        // SIYI-DIAG-20261208：对比 FloatingX position vs 球View真实屏幕坐标
-        val bv = ballCtl.contentView
+        // SIYI-ALIGN2-20261208：垂直居中对齐（球72dp vs 胶囊36dp，顶部对齐会视觉偏下；居中才是官方做法）。
+        lp.y = (p.y + (ballH - capH) / 2f).toInt().coerceAtLeast(0)
         val loc = IntArray(2)
         bv?.getLocationOnScreen(loc)
-        android.util.Log.i("SiyiCap", "fxPos=(" + p.x + "," + p.y + ") realLoc=(" + loc[0] + "," + loc[1] + ") ballWH=(" + (bv?.width ?: 0) + "," + (bv?.height ?: 0) + ") capLP=(" + lp.x + "," + lp.y + ") capWH=(" + capW + "," + capH + ")")
+        android.util.Log.i("SiyiCap", "fxPos=(" + p.x + "," + p.y + ") realLoc=(" + loc[0] + "," + loc[1] + ") ballWH=(" + ballW + "," + ballH + ") capLP=(" + lp.x + "," + lp.y + ") capWH=(" + capW + "," + capH + ")")
         runCatching { w.updateViewLayout(c, lp) }
     }
 
@@ -210,6 +211,10 @@ object SiyiBall {
     private fun buildBall(ctx: Context): View {
         val ball = android.view.LayoutInflater.from(ctx)
             .inflate(com.siyi.dshapp.R.layout.siyi_ball, null, false) as ImageView
+        // SIYI-SIZE-20261208：inflate(parent=null) 会丢弃 XML 的 layoutParams，
+        // 导致 ImageView 退化成 drawable 固有尺寸(44dp)。必须显式设 72dp，球才会真正变大。
+        val px = dp(ctx, 72)
+        ball.layoutParams = android.view.ViewGroup.LayoutParams(px, px)
         ballView = ball
         return ball
     }

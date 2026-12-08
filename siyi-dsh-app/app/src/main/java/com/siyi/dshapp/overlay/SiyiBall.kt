@@ -156,7 +156,7 @@ object SiyiBall {
         c.maxWidth = maxW
         val p = ballControl.position     // 球左上角屏幕坐标
         // 胶囊放在球左边：x = 球x - 胶囊宽 - gap；胶囊宽未知时用 maxWidth 估
-        val capW = if (c.visibility == View.VISIBLE) c.width.coerceAtMost(maxW) else 0
+        val capW = if (c.width > 0) c.width.coerceAtMost(maxW) else maxW
         if (capW > 0) {
             val gap = dp(app, 6)
             val targetX = (p.x - capW.toFloat() - gap.toFloat()).coerceAtLeast(dp(app, 4).toFloat())
@@ -176,10 +176,14 @@ object SiyiBall {
 
     private fun buildCapsule(ctx: Context): View {
         val c = TextView(ctx).apply {
-            visibility = View.GONE
+            // 关键：必须 VISIBLE + 有文本 + 固定最小宽度，否则窗口初次 measure 成 0x0 后锁死。
+            // 对齐官方 addCapsule()：创建时就是有尺寸的 TextView，隐藏靠 cap.hide() 管理。
+            text = "🔧 准备中"
+            visibility = View.VISIBLE
             textSize = 13f
             setTextColor(0xFFFFFFFF.toInt())
             setPadding(dp(ctx, 20), dp(ctx, 10), dp(ctx, 20), dp(ctx, 10))
+            minWidth = dp(ctx, 120)
             maxWidth = dp(ctx, 300)
             ellipsize = android.text.TextUtils.TruncateAt.END
             maxLines = 1
@@ -257,8 +261,14 @@ object SiyiBall {
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
             }
         }
-        c.visibility = View.VISIBLE
+        // 宽度按当前文本动态设置（WRAP_CONTENT + maxWidth），再通知窗口重新测量。
+        c.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(c.maxWidth, android.view.View.MeasureSpec.AT_MOST),
+            android.view.View.MeasureSpec.makeMeasureSpec(0, android.view.View.MeasureSpec.UNSPECIFIED)
+        )
         cap.show()
+        cap.updateContent { }
+        c.post { FloatingX.controlOrNull(TAG)?.let { syncCapsule(it) } }
         FloatingX.controlOrNull(TAG)?.let { syncCapsule(it) }
     }
 

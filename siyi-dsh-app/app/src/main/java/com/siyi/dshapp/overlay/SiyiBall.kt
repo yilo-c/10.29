@@ -191,8 +191,8 @@ object SiyiBall {
         val onRight = p.x + ballW / 2f >= sw / 2f
         lp.x = if (onRight) (p.x - capW - gap).toInt().coerceAtLeast(0)
                else (p.x + ballW + gap).toInt().coerceAtMost(sw - capW)
-        // Y 与球居中对齐（用实测胶囊高度，不再用可能为0的 lp.height）。
-        lp.y = (p.y + (ballW - capH) / 2f).toInt().coerceAtLeast(0)
+        // SIYI-TOPALIGN-20261208：用户要求顶部对齐（方案A）——胶囊顶=球顶，同一水平线。
+        lp.y = p.y.toInt().coerceAtLeast(0)
         android.util.Log.i("SiyiCap", "ball pos=(" + p.x + "," + p.y + ") ballW=" + ballW + " capWH=(" + capW + "," + capH + ") lp.xy=(" + lp.x + "," + lp.y + ") c.wh=(" + c.width + "," + c.height + ")")
         runCatching { w.updateViewLayout(c, lp) }
     }

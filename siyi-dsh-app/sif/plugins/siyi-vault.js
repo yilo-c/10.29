@@ -671,6 +671,9 @@ async function handleAgentStatus() {
     if (!sessions || typeof sessions.list !== 'function') return { ok: false, error: 'sessions 服务不可用' }
     const projections = ctx.get('sessionProjections', false)
     let state = 'idle', detail = '', thought = '', sessionId = null, runningCount = 0
+    // SIYI-FIX-20261208：结束态变量必须在循环外声明（之前在循环内导致循环外引用时 ReferenceError，
+    // 后端报 lastEndKind is not defined → Kotlin 收到 ok:false 直接 return → 胶囊卡住不消失）
+    let lastEndKind = null, lastEndTime = 0, lastEndDetail = ''
     for (const session of sessions.list()) {
       // 最近 60 条：覆盖一个完整 step 的 call/result/message
       const from = Math.max(0, session.seq - 60)
@@ -678,7 +681,6 @@ async function handleAgentStatus() {
       let openTurn = false
       const pendingApprovals = new Map()
       let lastTool = '', lastThought = ''
-      let lastEndKind = null, lastEndTime = 0, lastEndDetail = ''
       let lastActivity = 0
       let lastUserMsg = 0
       for (const ev of events) {

@@ -678,9 +678,18 @@ async function handleAgentStatus() {
       let openTurn = false
       const pendingApprovals = new Map()
       let lastTool = '', lastThought = ''
+      let lastEndKind = null, lastEndTime = 0, lastEndDetail = ''
       for (const ev of events) {
         if (ev.type === 'turn/start') openTurn = true
-        else if (ev.type === 'turn/end') openTurn = false
+        else if (ev.type === 'turn/end') {
+          openTurn = false
+          const r = ev.data && ev.data.reason
+          lastEndKind = (r && r.kind) || 'completed'
+          lastEndTime = ev.time || Date.now()
+          if (lastEndKind === 'error') lastEndDetail = String((r.error && r.error.message) || '执行出错').slice(0, 50)
+          else if (lastEndKind === 'aborted') lastEndDetail = '已停止'
+          else lastEndDetail = '完成'
+        }
         else if (ev.type === 'approval/asked') pendingApprovals.set(ev.data && ev.data.id, ev.data && ev.data.toolName)
         else if (ev.type === 'approval/decided') pendingApprovals.delete(ev.data && ev.data.id)
         else if (ev.type === 'tool/call') lastTool = siyiToolLine(ev)
@@ -715,6 +724,12 @@ async function handleAgentStatus() {
       }
     }
     if (state === 'running' && runningCount > 1) detail = runningCount + ' 个会话 · ' + detail
+    // SIYI-ENDSTATE-20261208：turn 结束后短暂显示结果（官方 ENDED_MS 同款）。
+    // 8秒窗口内返回 done/stopped/failed，之后回 idle。Kotlin 据此设绿/灰/红描边。
+    if (state === 'idle' && lastEndKind && (Date.now() - lastEndTime) < 8000) {
+      const endState = lastEndKind === 'error' ? 'failed' : lastEndKind === 'aborted' ? 'stopped' : 'done'
+      return { ok: true, state: endState, detail: lastEndDetail, thought: '', sessionId, runningCount: 0, endedAt: lastEndTime }
+    }
     return { ok: true, state, detail: String(detail).slice(0, 60), thought: String(thought).slice(0, 60), sessionId, runningCount }
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) }

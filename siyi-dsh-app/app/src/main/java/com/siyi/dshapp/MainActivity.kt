@@ -81,6 +81,7 @@ class MainActivity : AppCompatActivity() {
 
 
     private companion object {
+        private val handler = android.os.Handler(android.os.Looper.getMainLooper())
         private const val KEY_LOADED_URL = "siyi.loadedUrl"
         private const val KEY_NAVIGATED = "siyi.navigated"
 
@@ -104,7 +105,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var waitView: TextView
     /** 是否启用本地骨架屏（assets/skeleton.html 存在时为 true）。 */
     private var skeletonReady = false
-    private val handler = Handler(Looper.getMainLooper())
     private var navigated = false
     private var lastMsg = ""
     /** 白屏自愈计数：主框架加载失败后自动重试，成功后归零。 */

@@ -679,7 +679,9 @@ async function handleAgentStatus() {
       const pendingApprovals = new Map()
       let lastTool = '', lastThought = ''
       let lastEndKind = null, lastEndTime = 0, lastEndDetail = ''
+      let lastActivity = 0
       for (const ev of events) {
+        if (ev.time > lastActivity) lastActivity = ev.time
         if (ev.type === 'turn/start') openTurn = true
         else if (ev.type === 'turn/end') {
           openTurn = false
@@ -713,7 +715,9 @@ async function handleAgentStatus() {
         const tool = [...pendingApprovals.values()][0]
         return { ok: true, state: 'needsYou', kind: 'approval', detail: String(tool || '有操作待批准').slice(0, 60), thought, sessionId: session.id }
       }
-      if (openTurn) {
+      // SIYI-FIX-IDLE-20261208：只算最近60秒内有活动的会话，排除残留openTurn
+      const recentActive = (Date.now() - lastActivity) < 60000
+      if (openTurn && recentActive) {
         runningCount++
         if (!sessionId) {
           sessionId = session.id; state = 'running'
@@ -730,6 +734,8 @@ async function handleAgentStatus() {
       const endState = lastEndKind === 'error' ? 'failed' : lastEndKind === 'aborted' ? 'stopped' : 'done'
       return { ok: true, state: endState, detail: lastEndDetail, thought: '', sessionId, runningCount: 0, endedAt: lastEndTime }
     }
+    // idle 时清空内容，确保 Kotlin key 变化触发胶囊隐藏
+    if (state === 'idle') { detail = ''; thought = '' }
     return { ok: true, state, detail: String(detail).slice(0, 60), thought: String(thought).slice(0, 60), sessionId, runningCount }
   } catch (e) {
     return { ok: false, error: String(e && e.message || e) }

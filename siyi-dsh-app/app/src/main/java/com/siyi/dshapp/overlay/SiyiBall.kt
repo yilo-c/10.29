@@ -285,14 +285,14 @@ object SiyiBall {
         }
         when (state) {
             "running" -> {
-                c.text = "🔧 " + detail.ifBlank { "思考中" }
+                c.text = detail.ifBlank { "思考中" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFF4176E6.toInt())
                 // 官方同款：工作中用蓝色描边球 + alpha 呼吸动画（球自身光晕，不是全屏边框）
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_working)
                 startPulse()
             }
             "needsYou" -> {
-                c.text = "⚠ " + detail.ifBlank { "需要你处理" }
+                c.text = detail.ifBlank { "需要你处理" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFFF59E0B.toInt())
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
                 stopPulse()

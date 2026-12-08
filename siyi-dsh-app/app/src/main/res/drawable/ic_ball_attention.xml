@@ -1,4 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 需要你：橙色底 + 44dp鲸鱼（与空闲态同尺寸） -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape android:shape="oval"><solid android:color="#F59E0B"/></shape></item>
-    <item android:inset="12dp" android:drawable="@drawable/ic_stat_dsh"/>
+    <item android:gravity="center" android:width="44dp" android:height="44dp"
+        android:drawable="@drawable/ic_stat_dsh"/>
 </layer-list>

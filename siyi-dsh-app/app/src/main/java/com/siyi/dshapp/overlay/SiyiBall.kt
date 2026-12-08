@@ -159,8 +159,8 @@ object SiyiBall {
         val capW = if (c.visibility == View.VISIBLE) c.width.coerceAtMost(maxW) else 0
         if (capW > 0) {
             val gap = dp(app, 6)
-            val targetX = (p.x - capW - gap).coerceAtLeast(dp(app, 4))
-            val targetY = p.y + (ballW - c.height) / 2
+            val targetX = (p.x - capW.toFloat() - gap.toFloat()).coerceAtLeast(dp(app, 4).toFloat())
+            val targetY = p.y + (ballW - c.height).toFloat() / 2f
             cap.moveTo(targetX.toFloat(), targetY.toFloat(), false)
         }
     }

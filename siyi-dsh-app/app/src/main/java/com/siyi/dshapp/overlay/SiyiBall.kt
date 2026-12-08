@@ -3,15 +3,14 @@ package com.siyi.dshapp.overlay
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.view.Gravity
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import com.petterp.floatingx.core.FloatingX
 import com.petterp.floatingx.core.FxControl
 import com.petterp.floatingx.core.FxListener
+import com.petterp.floatingx.core.gesture.FxDrag
 import com.petterp.floatingx.core.layout.FxAdsorb
 import com.petterp.floatingx.core.layout.FxAnchor
 import com.petterp.floatingx.core.layout.FxGravity
@@ -26,20 +25,22 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * 思忆集悬浮球（SIYI-CAPSULE-20261207）
+ * 思忆集悬浮球（SIYI-CAPSULE-20261208）
  * FloatingX 3.0（MIT）+ 官方 DSH 交互与外观（Apache-2.0, jackwener/DSH-Android）
  *
- * 手势（对齐官方 FloatingBallService）：
- *   单击 → 快捷面板；双击 → 截屏OCR发会话；长按 → 语音任务
- * 半隐（用户定制）：
- *   贴边藏 40%；任何触摸立即全显；5 秒无动作再缩回（FloatingX update{} 官方扩展点，issue #72）
- * 状态胶囊（对齐官方 AgentStatus）：
- *   球旁显示 思考中/需要你/完成，数据来自 /siyi-vault/agent-status（JS 判定，薄壳）
- * 前台隐藏：App 在前台时整个浮窗 hide()（官方行为）
+ * 双浮窗架构（对齐官方 FloatingBallService）：
+ *   球窗   tag=siyi-ball   —— 可拖动、吸附、半隐、三手势
+ *   胶囊窗 tag=siyi-capsule —— 独立窗，宽度按屏宽算（不受半隐压缩），不可拖动
+ *   球拖动时通过 onDrag/onPositionChanged 实时同步胶囊位置。
+ *
+ * 手势：单击=面板 / 双击=截屏OCR发会话 / 长按=语音任务
+ * 半隐：贴边藏25%；触摸全显；5秒无动作缩回
+ * 胶囊：/siyi-vault/agent-status 3秒轮询，单行显示当前命令（命令优先）
  */
 object SiyiBall {
 
     private const val TAG = "siyi-ball"
+    private const val TAG_CAP = "siyi-capsule"
     private const val PREFS = "siyi_ball_pos"
     private const val IDLE_HIDE_MS = 5000L
     private const val POLL_MS = 3000L
@@ -48,16 +49,12 @@ object SiyiBall {
     private val io = Executors.newSingleThreadExecutor()
     private var capsuleView: TextView? = null
     private var ballView: ImageView? = null
-    private var hidden = false          // 当前是否处于半隐态
-    private var appInFront = false
+    private var hidden = false
     private var lastState = ""
 
     private val hideRunnable = Runnable { setHalfHide(true) }
     private val pollRunnable = object : Runnable {
-        override fun run() {
-            pollStatus()
-            main.postDelayed(this, POLL_MS)
-        }
+        override fun run() { pollStatus(); main.postDelayed(this, POLL_MS) }
     }
 
     private class PrefsStorage(ctx: Context) : FxStorage {
@@ -83,7 +80,7 @@ object SiyiBall {
         if (FloatingX.isInstalled(TAG)) return
         val app = ctx.applicationContext
         val control = FloatingX.install(TAG) {
-            view { c -> buildContent(c) }
+            view { c -> buildBall(c) }
             anchor(FxGravity.CENTER_END, 8f, 0f)
             margin(left = 4f, right = 4f, top = 60f, bottom = 60f)
             adsorb(FxAdsorb.horizontal(FxHalfHide(0.25f), true))
@@ -99,27 +96,24 @@ object SiyiBall {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val window = ViewConfiguration.getDoubleTapTimeout().toLong()
                 if (now - lastClick < window) {
-                    lastClick = 0
-                    dismissPanel()
-                    VaultApi.sendScreenToChat(app)
+                    lastClick = 0; dismissPanel(); VaultApi.sendScreenToChat(app)
                 } else {
                     lastClick = now
-                    view.postDelayed({
-                        if (lastClick != 0L) { lastClick = 0; togglePanel(app, view) }
-                    }, window)
+                    view.postDelayed({ if (lastClick != 0L) { lastClick = 0; togglePanel(app, view) } }, window)
                 }
             }
             override fun onLongClick(control: FxControl, view: View) {
-                reveal()
-                lastClick = 0
+                reveal(); lastClick = 0
                 view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-                dismissPanel()
-                openMain(app, voice = true)
+                dismissPanel(); openMain(app, voice = true)
             }
             override fun onDragStart(control: FxControl) { reveal() }
-            override fun onDragEnd(control: FxControl, x: Float, y: Float) { scheduleHide() }
+            override fun onDrag(control: FxControl, x: Float, y: Float) { syncCapsule(control) }
+            override fun onDragEnd(control: FxControl, x: Float, y: Float) { syncCapsule(control); scheduleHide() }
+            override fun onPositionChanged(control: FxControl, anchor: FxAnchor) { syncCapsule(control) }
         })
         control.show()
+        installCapsule(app)
         hidden = true
         scheduleHide()
         main.post(pollRunnable)
@@ -130,7 +124,73 @@ object SiyiBall {
         main.removeCallbacks(pollRunnable)
         dismissPanel()
         runCatching { FloatingX.uninstall(TAG) }
+        runCatching { FloatingX.uninstall(TAG_CAP) }
         capsuleView = null; ballView = null
+    }
+
+    // ── 独立胶囊窗（宽度按屏宽，不受半隐压缩）────────────────────
+
+    private fun installCapsule(app: Context) {
+        if (FloatingX.isInstalled(TAG_CAP)) return
+        FloatingX.install(TAG_CAP) {
+            view { c -> buildCapsule(c) }
+            anchor(FxGravity.CENTER_END, 0f, 0f)
+            margin(left = 4f, right = 4f, top = 60f, bottom = 60f)
+            adsorb(FxAdsorb.none())
+            gesture { click = false; longPress = false; drag = FxDrag.DISABLED; touchable = false }
+            systemHost(app)
+        }.hide()   // 初始隐藏，有状态才显示
+    }
+
+    /** 把胶囊定位到球左侧，宽度按屏幕算（官方同款 min(240dp, 屏宽-球宽-32dp)）。 */
+    private fun syncCapsule(ballControl: FxControl) {
+        val cap = FloatingX.controlOrNull(TAG_CAP) ?: return
+        val c = capsuleView ?: return
+        val app = ballControl.host.context
+        val wm = app.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+        val sw = if (android.os.Build.VERSION.SDK_INT >= 30)
+            wm.currentWindowMetrics.bounds.width()
+        else @Suppress("DEPRECATION") android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }.widthPixels
+        val ballW = dp(app, 60)
+        val maxW = minOf(dp(app, 300), sw - ballW - dp(app, 40))
+        c.maxWidth = maxW
+        val p = ballControl.position     // 球左上角屏幕坐标
+        // 胶囊放在球左边：x = 球x - 胶囊宽 - gap；胶囊宽未知时用 maxWidth 估
+        val capW = if (c.visibility == View.VISIBLE) c.width.coerceAtMost(maxW) else 0
+        if (capW > 0) {
+            val gap = dp(app, 6)
+            val targetX = (p.x - capW - gap).coerceAtLeast(dp(app, 4))
+            val targetY = p.y + (ballW - c.height) / 2
+            cap.moveTo(targetX.toFloat(), targetY.toFloat(), false)
+        }
+    }
+
+    // ── 内容 ────────────────────────────────────────────────────
+
+    private fun buildBall(ctx: Context): View {
+        val ball = android.view.LayoutInflater.from(ctx)
+            .inflate(com.siyi.dshapp.R.layout.siyi_ball, null, false) as ImageView
+        ballView = ball
+        return ball
+    }
+
+    private fun buildCapsule(ctx: Context): View {
+        val c = TextView(ctx).apply {
+            visibility = View.GONE
+            textSize = 13f
+            setTextColor(0xFFFFFFFF.toInt())
+            setPadding(dp(ctx, 20), dp(ctx, 10), dp(ctx, 20), dp(ctx, 10))
+            maxWidth = dp(ctx, 300)
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            maxLines = 1
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(ctx, 18).toFloat()
+                setColor(0xE60F1115.toInt())
+                setStroke(dp(ctx, 1), 0xFF4176E6.toInt())
+            }
+        }
+        capsuleView = c
+        return c
     }
 
     // ── 动态半隐：触摸全显，5 秒无动作缩回 ─────────────────────
@@ -156,92 +216,57 @@ object SiyiBall {
         }
     }
 
-    // ── 内容：球 + 状态胶囊（同一容器，尺寸变化由框架重算锚点 #187）──
-
-    private fun buildContent(ctx: Context): View {
-        val row = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val capsule = TextView(ctx).apply {
-            visibility = View.GONE
-            textSize = 12f
-            setTextColor(0xFFFFFFFF.toInt())
-            setPadding(dp(ctx, 16), dp(ctx, 8), dp(ctx, 16), dp(ctx, 8))
-            maxWidth = dp(ctx, 240)
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            maxLines = 1
-            background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(ctx, 16).toFloat()
-                setColor(0xE60F1115.toInt())
-                setStroke(dp(ctx, 1), 0xFF4176E6.toInt())
-            }
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = dp(ctx, 6) }
-        }
-        val ball = android.view.LayoutInflater.from(ctx)
-            .inflate(com.siyi.dshapp.R.layout.siyi_ball, null, false) as ImageView
-        row.addView(capsule)
-        row.addView(ball)
-        capsuleView = capsule
-        ballView = ball
-        return row
-    }
-
-    // ── 状态轮询（数据在 JS：/siyi-vault/agent-status）──────────
+    // ── 状态轮询 ────────────────────────────────────────────────
 
     private fun pollStatus() {
         io.execute {
             val j = runCatching {
                 val c = URL("http://127.0.0.1:3180/siyi-vault/agent-status").openConnection() as HttpURLConnection
                 c.connectTimeout = 4000; c.readTimeout = 4000
-                val t = c.inputStream.bufferedReader().readText()
-                c.disconnect()
+                val t = c.inputStream.bufferedReader().readText(); c.disconnect()
                 JSONObject(t)
             }.getOrNull() ?: return@execute
             if (!j.optBoolean("ok")) return@execute
             val state = j.optString("state", "idle")
             val detail = j.optString("detail", "")
-            val thought = j.optString("thought", "")
-            val key = state + "|" + detail + "|" + thought
+            val key = state + "|" + detail
             if (key == lastState) return@execute
             lastState = key
-            main.post { renderCapsule(state, detail, thought) }
+            main.post { renderCapsule(state, detail) }
         }
     }
 
-    private fun renderCapsule(state: String, detail: String, thought: String) {
+    private fun renderCapsule(state: String, detail: String) {
         val c = capsuleView ?: return
+        val cap = FloatingX.controlOrNull(TAG_CAP) ?: return
+        val show = state == "running" || state == "needsYou"
+        if (!show) {
+            cap.hide()
+            ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+            return
+        }
         when (state) {
             "running" -> {
-                // 单行：只显示当前命令（思考不再显示，避免挤压）
                 c.text = "🔧 " + detail.ifBlank { "思考中" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFF4176E6.toInt())
-                c.visibility = View.VISIBLE
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
             }
             "needsYou" -> {
                 c.text = "⚠ " + detail.ifBlank { "需要你处理" }
                 (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFFF59E0B.toInt())
-                c.visibility = View.VISIBLE
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
             }
-            else -> {
-                c.visibility = View.GONE
-                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
-            }
         }
-        if (state != "needsYou") ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+        c.visibility = View.VISIBLE
+        cap.show()
+        FloatingX.controlOrNull(TAG)?.let { syncCapsule(it) }
     }
 
     // ── 快捷面板 ────────────────────────────────────────────────
 
     private var panelPopup: android.widget.PopupWindow? = null
 
-    private fun dismissPanel() {
-        runCatching { panelPopup?.dismiss() }
-        panelPopup = null
-    }
+    private fun dismissPanel() { runCatching { panelPopup?.dismiss() }; panelPopup = null }
 
     private fun togglePanel(ctx: Context, anchor: View) {
         if (panelPopup?.isShowing == true) { dismissPanel(); return }
@@ -250,26 +275,21 @@ object SiyiBall {
             android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true)
         pop.isOutsideTouchable = true
         pop.setOnDismissListener { scheduleHide() }
-        // 面板弹在球左侧（球贴右缘）
-        val ball = ballView ?: anchor
-        pop.showAsDropDown(ball, -dp(ctx, 150), dp(ctx, 4))
+        pop.showAsDropDown(anchor, -dp(ctx, 150), dp(ctx, 4))
         panelPopup = pop
     }
 
     private fun buildPanel(ctx: Context): View {
-        val col = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
+        val col = android.widget.LinearLayout(ctx).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
             background = android.graphics.drawable.GradientDrawable().apply {
-                cornerRadius = dp(ctx, 12).toFloat()
-                setColor(0xF2FFFFFF.toInt())
+                cornerRadius = dp(ctx, 12).toFloat(); setColor(0xF2FFFFFF.toInt())
             }
             setPadding(dp(ctx, 6), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6))
         }
         fun item(label: String, onClick: () -> Unit) {
             col.addView(TextView(ctx).apply {
-                text = label
-                textSize = 14f
-                setTextColor(0xFF1A1A1A.toInt())
+                text = label; textSize = 14f; setTextColor(0xFF1A1A1A.toInt())
                 setPadding(dp(ctx, 14), dp(ctx, 11), dp(ctx, 14), dp(ctx, 11))
                 setOnClickListener { dismissPanel(); onClick() }
             })

@@ -275,29 +275,54 @@ object SiyiBall {
 
     private fun renderCapsule(state: String, detail: String) {
         val c = capsule ?: return
-        val show = state == "running" || state == "needsYou"
-        if (!show) {
+        // SIYI-ENDSTATE-20261208：完整五态（官方 CapsuleStatus 同款）
+        // running=蓝 needsYou=橙 done=绿 stopped=灰 failed=红 idle=隐藏
+        if (state == "idle") {
             c.visibility = View.GONE
             stopPulse()
             ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
             ballView?.alpha = 0.85f
             return
         }
+        val strokeColor: Int
         when (state) {
             "running" -> {
                 c.text = detail.ifBlank { "思考中" }
-                (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFF4176E6.toInt())
-                // 官方同款：工作中用蓝色描边球 + alpha 呼吸动画（球自身光晕，不是全屏边框）
+                strokeColor = 0xFF4176E6.toInt()
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_working)
                 startPulse()
             }
             "needsYou" -> {
                 c.text = detail.ifBlank { "需要你处理" }
-                (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), 0xFFF59E0B.toInt())
+                strokeColor = 0xFFF59E0B.toInt()
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
                 stopPulse()
             }
+            "done" -> {
+                c.text = detail.ifBlank { "完成" }
+                strokeColor = 0xFF22C55E.toInt()
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                stopPulse()
+            }
+            "stopped" -> {
+                c.text = detail.ifBlank { "已停止" }
+                strokeColor = 0xFF9CA3AF.toInt()
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                stopPulse()
+            }
+            "failed" -> {
+                c.text = detail.ifBlank { "失败" }
+                strokeColor = 0xFFEF4444.toInt()
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                stopPulse()
+            }
+            else -> {
+                c.text = detail
+                strokeColor = 0xFF4176E6.toInt()
+                stopPulse()
+            }
         }
+        (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), strokeColor)
         c.visibility = View.VISIBLE
         placeCapsule()
     }

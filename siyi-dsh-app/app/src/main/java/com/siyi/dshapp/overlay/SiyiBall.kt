@@ -177,7 +177,7 @@ object SiyiBall {
         val ballCtl = FloatingX.controlOrNull(TAG) ?: return
         val p = ballCtl.position
         val sw = screenWidth(w)
-        val ballW = dp(c.context, 60)
+        val ballW = dp(c.context, 72)
         val gap = dp(c.context, 6)
         val lp = c.layoutParams as? WindowManager.LayoutParams ?: return
         // SIYI-FIX2-20261208：全程绝对坐标（TOP|START），不再混用 END gravity —— 之前 END 下 lp.x 是「距右边缘偏移」，与绝对X叠加导致胶囊错位/下移。
@@ -193,6 +193,7 @@ object SiyiBall {
                else (p.x + ballW + gap).toInt().coerceAtMost(sw - capW)
         // Y 与球居中对齐（用实测胶囊高度，不再用可能为0的 lp.height）。
         lp.y = (p.y + (ballW - capH) / 2f).toInt().coerceAtLeast(0)
+        android.util.Log.i("SiyiCap", "ball pos=(" + p.x + "," + p.y + ") ballW=" + ballW + " capWH=(" + capW + "," + capH + ") lp.xy=(" + lp.x + "," + lp.y + ") c.wh=(" + c.width + "," + c.height + ")")
         runCatching { w.updateViewLayout(c, lp) }
     }
 

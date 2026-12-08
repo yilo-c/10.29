@@ -106,11 +106,47 @@ object PostInstallRestore {
         var baks = 0
         engineNm.walkTopDown().forEach { if (it.isFile && it.name.contains(".dshpurge.bak")) baks++ }
         if (baks == 0) {
-            sb.append("⚠purge定制已被覆盖(声明${claimed.optString("version")},备份0); ")
-            AppLog.write("boot.log", "⚠ purge 定制失效：需在设置→安卓能力里重新应用，或会话内执行 purge_apply")
-            runCatching { notifyPurgeLost(ctx) }
+            // SIYI-AUTO-PURGE-20261208：升级覆盖后自动恢复（用户已授权）。失败才通知降级。
+            sb.append("purge被覆盖，自动恢复中; ")
+            val ok = runCatching { autoApplyPurge(ctx) }.getOrDefault(false)
+            if (ok) {
+                var n2 = 0
+                engineNm.walkTopDown().forEach { if (it.isFile && it.name.contains(".dshpurge.bak")) n2++ }
+                sb.append("purge已自动恢复(" + n2 + " 处); ")
+                AppLog.write("boot.log", "purge 定制已自动恢复 (" + n2 + " 处)")
+            } else {
+                sb.append("purge自动恢复失败; ")
+                AppLog.write("boot.log", "purge 自动恢复失败，需手动重新应用")
+                runCatching { notifyPurgeLost(ctx) }
+            }
         } else {
-            sb.append("purge正常($baks 处); ")
+            sb.append("purge正常(" + baks + " 处); ")
+        }
+    }
+
+    /** 自动执行 dsh-purge --apply。node=APK native lib，CLI 在 web profile。超时60s，失败不阻塞。 */
+    private fun autoApplyPurge(ctx: Context): Boolean {
+        val node = File(ctx.applicationInfo.nativeLibraryDir, "libdshnode.so")
+        val cli = File(EnginePaths.webProfile(ctx), "node_modules/dsh-purge-community/bin/dsh-purge.js")
+        val base = File(EnginePaths.engineRoot(ctx), "node_modules/@deepseek-ai")
+        if (!node.exists() || !cli.exists() || !base.isDirectory) return false
+        return try {
+            val pb = ProcessBuilder(node.absolutePath, cli.absolutePath, "--apply")
+            pb.environment()["DSH_BASE"] = base.absolutePath
+            pb.directory(EnginePaths.dshHome(ctx))
+            pb.redirectErrorStream(true)
+            val proc = pb.start()
+            val out = StringBuilder()
+            val t = Thread { runCatching { out.append(proc.inputStream.bufferedReader().readText()) } }
+            t.start()
+            val done = proc.waitFor(60, java.util.concurrent.TimeUnit.SECONDS)
+            if (!done) { proc.destroyForcibly(); t.join(500); return false }
+            t.join(2000)
+            AppLog.write("boot.log", "purge apply exit=" + proc.exitValue() + " " + out.toString().takeLast(200))
+            proc.exitValue() == 0
+        } catch (e: Throwable) {
+            AppLog.write("boot.log", "purge apply 异常: " + e.message)
+            false
         }
     }
 

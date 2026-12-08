@@ -1,4 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 运行中：深色圆底 + 蓝色描边光晕 + 44dp鲸鱼（与空闲态同尺寸，避免切换时球变小） -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item><shape android:shape="oval"><solid android:color="#E60F1115"/><stroke android:width="2dp" android:color="#4176E6"/></shape></item>
-    <item android:inset="12dp" android:drawable="@drawable/ic_stat_dsh"/>
+    <item android:gravity="center" android:width="44dp" android:height="44dp"
+        android:drawable="@drawable/ic_stat_dsh"/>
 </layer-list>

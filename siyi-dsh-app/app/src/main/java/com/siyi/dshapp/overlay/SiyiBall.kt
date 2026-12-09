@@ -145,10 +145,12 @@ object SiyiBall {
             setSingleLine(); ellipsize = android.text.TextUtils.TruncateAt.END
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(ctx, 16), 0, dp(ctx, 16), 0)
+            // SIYI-GLOW-20261209：光晕归属悬浮窗（球），胶囊不再描边。
+            // 官方胶囊也无描边（addCapsule 只有 cornerRadius+setColor）；
+            // 状态色由球的 drawable（ic_ball_working 蓝圈 / ic_ball_attention 橙底）承担。
             background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = dp(ctx, 16).toFloat()
                 setColor(0xE60F1115.toInt())
-                setStroke(dp(ctx, 1), 0xFF4176E6.toInt())
             }
             visibility = View.GONE
         }
@@ -191,8 +193,6 @@ object SiyiBall {
         lp.gravity = Gravity.TOP or Gravity.START
         val maxW = minOf(dp(c.context, 300), sw - ballW - dp(c.context, 40))
         c.maxWidth = maxW
-        // 用 WM 已测量好的实际宽度（setText 后 WRAP_CONTENT 窗口会自动重测），不主动 measure 以免干扰窗口布局。
-        val capW = if (c.width > 0) c.width.coerceAtMost(maxW) else maxW
         // SIYI-CAPHEIGHT-20261209：之前高度写死 36dp 且 placeCapsule 从不改 lp.height，
         // 任意调 lp.y 都不可能让胶囊变大（球 48dp 时官方比例 32/48=2/3）。按球高 2/3 推导
         // 并真正写 lp.height，用算出值定位 y（不再依赖 c.height 时序）。
@@ -201,6 +201,14 @@ object SiyiBall {
             lp.height = capH
             (c.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = capH / 2f
         }
+        // SIYI-MEASURE-20261209：不再依赖 c.width（WM 异步重测，setText 后立即读是旧值：
+        // 长→短位置停中间、短→长被截断/不可见）。主动 measure 拿当前文本的真实期望宽，
+        // 与 maxW 取小作为定位宽；WRAP_CONTENT 窗口仍由系统按同一 maxWidth 重测，二者一致。
+        c.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(maxW, android.view.View.MeasureSpec.AT_MOST),
+            android.view.View.MeasureSpec.makeMeasureSpec(capH, android.view.View.MeasureSpec.EXACTLY)
+        )
+        val capW = c.measuredWidth.coerceIn(dp(c.context, 48), maxW)
         // SIYI-REALLOC-20261208：用球View的真实屏幕坐标定位（不是FloatingX逻辑坐标）。
         // 诊断实证：半隐动画期间 fxPos 领先 realLoc 达16px，胶囊跟 fxPos 会跑到球前面，
         // 表现为"胶囊在屏幕中间不跟球"。realLoc 是球真实渲染位置，跟它才对齐。
@@ -321,7 +329,8 @@ object SiyiBall {
     private fun renderCapsule(state: String, detail: String) {
         val c = capsule ?: return
         // SIYI-ENDSTATE-20261208：完整五态（官方 CapsuleStatus 同款）
-        // running=蓝 needsYou=橙 done=绿 stopped=灰 failed=红 idle=隐藏
+        // SIYI-GLOW-20261209：状态色全部由球 drawable 承担（光晕在悬浮窗上），
+        // 胶囊只负责文字，不再 setStroke。done/stopped/failed 用带色圈的球 drawable。
         if (state == "idle") {
             c.visibility = View.GONE
             stopPulse()
@@ -329,47 +338,45 @@ object SiyiBall {
             ballView?.alpha = 0.85f
             return
         }
-        val strokeColor: Int
         when (state) {
             "running" -> {
                 c.text = detail.ifBlank { "思考中" }
-                strokeColor = 0xFF4176E6.toInt()
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_working)
                 startPulse()
             }
             "needsYou" -> {
                 c.text = detail.ifBlank { "需要你处理" }
-                strokeColor = 0xFFF59E0B.toInt()
                 ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_attention)
                 stopPulse()
             }
             "done" -> {
                 c.text = detail.ifBlank { "完成" }
-                strokeColor = 0xFF22C55E.toInt()
-                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_done)
                 stopPulse()
             }
             "stopped" -> {
                 c.text = detail.ifBlank { "已停止" }
-                strokeColor = 0xFF9CA3AF.toInt()
-                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_stopped)
                 stopPulse()
             }
             "failed" -> {
                 c.text = detail.ifBlank { "失败" }
-                strokeColor = 0xFFEF4444.toInt()
-                ballView?.setImageResource(com.siyi.dshapp.R.drawable.siyi_ball_bg)
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_failed)
                 stopPulse()
             }
             else -> {
                 c.text = detail
-                strokeColor = 0xFF4176E6.toInt()
+                ballView?.setImageResource(com.siyi.dshapp.R.drawable.ic_ball_working)
                 stopPulse()
             }
         }
-        (c.background as? android.graphics.drawable.GradientDrawable)?.setStroke(dp(c.context, 1), strokeColor)
         c.visibility = View.VISIBLE
+        // SIYI-REMEASURE-20261209：setText 后 WM 的 WRAP_CONTENT 重测是异步的，
+        // 立即 placeCapsule 会拿到旧宽度（长→短时位置停在中间；短→长时新宽度
+        // 未生效被截断甚至不可见）。post 到下一帧再定位，32ms 后再兜底一次。
         placeCapsule()
+        c.post { placeCapsule() }
+        main.postDelayed({ placeCapsule() }, 32)
     }
 
     // ── 快捷面板 ────────────────────────────────────────────────

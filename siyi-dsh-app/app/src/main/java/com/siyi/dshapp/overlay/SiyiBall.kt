@@ -132,7 +132,10 @@ object SiyiBall {
                 // 吸附动画期间用已有逐帧同步把胶囊拉到最终位置；动画末帧再显示。
                 syncCapsuleFrames(0)
                 main.postDelayed({
-                    if (!dragging && lastState != "idle" && lastState.isNotEmpty()) {
+                    // SIYI-DRAG-IDLE-20261209：lastState 是 "state|detail" 格式，
+                    // 之前 != "idle" 恒真（idle 时实际是 "idle|"），空闲时拖动后会误显示旧胶囊。
+                    val st = lastState.substringBefore("|")
+                    if (!dragging && st.isNotEmpty() && st != "idle") {
                         capsule?.visibility = View.VISIBLE
                     }
                     placeCapsule()

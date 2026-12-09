@@ -13,13 +13,25 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
 const VAULT='http://127.0.0.1:3180/siyi-vault'
+// SIYI-INBOX-FILE-20261209：inbox-list 端点只返回精简字段（无 status/body/vaultId），
+// 闭环必须读后端真实存储 pending.json（与 siyi-vault.js INBOX_FILE 同一路径）。
+const INBOX_FILE='/storage/emulated/0/思忆集/inbox/pending.json'
+const INBOX_FILE_FALLBACK='/sdcard/思忆集/inbox/pending.json'
 const DRY=process.argv.includes('--dry')
 const BAK='/storage/emulated/0/思忆集/knowledge/tidy-backup/memory-convert-'+new Date().toISOString().slice(0,16).replace(/[:T]/g,'-')
 
+function loadInbox(){
+  for(const f of [INBOX_FILE,INBOX_FILE_FALLBACK]){
+    try{ if(fs.existsSync(f)){ const j=JSON.parse(fs.readFileSync(f,'utf8')); if(Array.isArray(j)) return j; } }catch{}
+  }
+  return null
+}
+
 async function main(){
-  const il=await (await fetch(VAULT+'/inbox-list',{signal:AbortSignal.timeout(20000)})).json()
-  const items=(il.items||il.data||[]).filter(i=>i.status==='accepted'&&i.source?.type==='conversation'&&!i.memoryConverted)
-  console.log('待转换 accepted 会话候选:',items.length,DRY?'[DRY]':'')
+  const all=loadInbox()
+  if(all===null){ console.log('读不到 inbox 存储文件（已尝试',INBOX_FILE,'）；请确认路径或先在界面审核'); return }
+  const items=all.filter(i=>i.status==='accepted'&&i.source?.type==='conversation'&&!i.memoryConverted)
+  console.log('inbox 总',all.length,'| accepted 会话候选:',items.length,DRY?'[DRY]':'')
   if(!items.length){console.log('无待处理项（需先在 inbox 审核 accept）');return}
   if(!DRY)fs.mkdirSync(BAK,{recursive:true})
   let converted=0

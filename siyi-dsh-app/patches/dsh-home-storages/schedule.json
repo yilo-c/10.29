@@ -394,6 +394,46 @@
           "records": [],
           "earlierRecordsUnavailable": false
         }
+      },
+      "schedule-dfa93288-68c3-4f73-8bf9-b489042af63a": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-dfa93288-68c3-4f73-8bf9-b489042af63a",
+          "kind": "weekly",
+          "title": "记忆周复盘",
+          "prompt": "执行记忆周复盘：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-memory-weekly.sh\n\n脚本零AI聚合 memory 7篇 + inbox pending + 重复/过期检测，产出 周复盘/记忆周复盘_<日期>.md。\n后台启动 wrapper，完成后读 knowledge/jobs/memory-weekly/<当天>.json 和复盘MD，中文汇报：memory数、待审核候选、已accept待转换、疑似重复、过期项。\n硬边界：不自动 accept inbox、不改写/删除 memory；重复只建议合并。若有已accept待转换项，提示可跑 convert-accepted-memory.mjs。",
+          "time": "09:00:00.000",
+          "weekdays": [
+            1
+          ],
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-14T01:00:00.000Z"
+        },
+        "status": "active",
+        "deliveryHistory": {
+          "records": [],
+          "earlierRecordsUnavailable": false
+        }
+      },
+      "schedule-5a3a8538-2105-46a7-91ed-e6f54236a23b": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-5a3a8538-2105-46a7-91ed-e6f54236a23b",
+          "kind": "weekly",
+          "title": "岗位L2深核准备",
+          "prompt": "执行岗位 L2 深核准备：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-l2-prepare.sh\n\n脚本从零AI从最新 L1 候选JSON精选 Top15 高分岗（带详情URL），产出 knowledge/jobs/l2-deepreview/<日期>-l2-input.json 和 -l2-todo.md。\n后台启动 wrapper。准备完成后，AI 用 workflow 分2组并行深核：对每岗 read_page/web_fetch 抓真实JD，按 SOP L2 评分（fetched校验失败不给A/score<75；倒班-25/台账-15/派遣-20；双休白班+12、对口+10、Python+5、成渝+8），输出 jd_summary/shift/redflag/score/verdict(A/B/坑)/action，结果写 岗位日报/L2深核_<日期>.md。\n抓不到的链接如实标失败，绝不编造。完成汇报 A/B/坑/失败各多少。",
+          "time": "10:00:00.000",
+          "weekdays": [
+            7
+          ],
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-13T02:00:00.000Z"
+        },
+        "status": "active",
+        "deliveryHistory": {
+          "records": [],
+          "earlierRecordsUnavailable": false
+        }
       }
     }
   }

@@ -1,0 +1,247 @@
+# 独立启动时 base 里这四行被 profileContext 门控禁用，导致 settings 不挂载。
+# 实际运行使用的是官方 profile-boot 流程，profileContext 存在，直接解禁即可。
+- id: plugin-manager
+  disabled: false
+- id: hmr
+  disabled: true
+- id: config-editor
+  disabled: false
+- id: settings
+  disabled: false
+
+# 预置已读标记，避免首次启动被预览版说明弹窗挡住
+- id: ui-settings-general
+  config:
+    welcomeNoticeVersion: "2026-09-28.1"
+
+# ── 模型来源 ────────────────────────────────
+# 预置本机 pack 网关作为 provider，装完即可对话。
+# 注意：service-lite 是普通插件不是 bundle，必须用 insert 挂载。
+- insert:
+    - id: llm-service-lite
+      name: "@snnh/dsh-llm-service-lite"
+      config:
+        providers: {}
+- id: agent-default-model
+  config:
+    provider: deepseek-account
+    model: deepseek-flash
+    reasoningEffort: high
+
+# ── 设备能力桥 ────────────────────────────────────────────────
+# App 侧 EngineService 通过 DSH_BRIDGE_FD 传入 socketpair 的一端，
+# 这个插件负责从 fd 读能力清单并注册成 dsh 工具。
+# 没有它，桥接 fd 会被忽略，device_* 工具不会出现。
+- insert:
+    - id: android-device
+      name: '@dsh-android/plugin-device'
+
+# ── 工具面解禁（对齐 DSH android profile）────────────────────
+# web profile 默认禁用了一批工具（它走 preset 架构另行挂载）。
+# 思忆集没有 preset 会话，所以这里逐条解禁，恢复完整工具面：
+# 读写文件、内容搜索、执行 shell、后台任务、子代理、待办、联网、计划模式。
+# 缺了这些，模型只能「聊」，不能「干活」。
+- id: tool-bash
+  disabled: false
+- id: tool-pwsh
+  disabled: false
+- id: tool-jobs
+  disabled: false
+- id: tool-fs
+  disabled: false
+- id: tool-fs-search
+  disabled: false
+- id: skill-filesystem
+  disabled: false
+- id: tool-skill
+  disabled: false
+- id: tool-todo
+  disabled: false
+- id: tool-web
+  disabled: false
+- id: tool-subagent
+  disabled: false
+- id: tool-subagent-control
+  disabled: false
+- id: tool-subagent-fork
+  disabled: false
+- id: tool-subagent-list-agents
+  disabled: false
+- id: plan-mode
+  disabled: false
+- id: command-compact
+  disabled: false
+- id: compaction-basic
+  disabled: false
+- id: tool-result-pruner
+  disabled: false
+- id: tool-plugin-manager
+  disabled: false
+- id: agent-instructions
+  disabled: false
+
+# ── 沙箱与审批 ──────────────────────────────────────────────
+# Android 没有 bwrap/Landlock/seatbelt（sandbox-local 会 fail closed），
+# 所以必须显式设 danger-full-access 并依赖审批把关，
+# 否则 bash/文件写入一执行就报 no sandbox backend is usable。
+- id: sandbox-policy
+  config:
+    mode: danger-full-access
+    workspaceRoot: !!js "process.env.HOME || process.cwd()"
+
+- id: approval
+  config:
+    policy: ask
+
+- id: permission
+  config:
+    defaultPreset: android
+    presets:
+      android:
+        sandbox: danger-full-access
+        approval: ask
+        name: android
+        description: Android 无 OS 沙箱；每个改机动作都会请求审批。
+
+# ── 思忆集 UI 插件 ──────────────────────────────────────────
+# 移动端布局补丁：设置面板在窄屏改为「顶部横向标签 + 下方内容」，
+# 并禁止中文逐字换行。原先 panel 固定 800px、nav 固定 188px，
+# 在 376px 视口的手机上右栏只剩约 140px，导致文字竖排。
+# 注意：客户端插件必须在 cordis 树里 insert 才会被清单扫描到。
+- insert:
+    - id: siyi-mobile-layout
+      name: 'dsh-client-ui-siyi-mobile'
+
+# ── 登录支持 ────────────────────────────────────────────────
+# dsh-base 会挂 deepseek-account provider（OAuth + PKCE），但它需要一个
+# 本地回调服务器来接授权码，否则前端点登录后一直等回调，表现为白屏。
+# 官方 bundle-android 就是靠这条挂上 @dsh-android/plugin-account，
+# 思忆集此前缺这一条，所以登录页空白。
+- insert:
+    - id: android-account
+      name: '@dsh-android/plugin-account'
+      config:
+        locale: !!js "process.env.DSH_ANDROID_LOCALE || ''"
+        # 应用内登录 WebView 完成后会打开这个 scheme 回到 App
+        appScheme: dsh-android
+        appPackage: com.siyi.dshapp
+
+# ── 用户插件动态加载器（免 CI 扩展）────────────────────────
+# 引擎启动时扫描 DSH_USER_PLUGINS 目录（App 注入，默认 /sdcard/思忆集/plugins），
+# 把每个 .js 当作一个 DSH 插件加载。以后加能力只需往目录里丢文件并重启引擎。
+- insert:
+    - id: siyi-user-plugins
+      name: 'dsh-user-plugins'
+
+# ── 思忆集补丁 C4/C5：DeepSeek 账号直连也要有断流兜底（2026-11-15） ──
+# 这个 provider 的 Config 展开自 deepSeekConfigFields，
+# 里面含 retryPolicy 与 streamIdleTimeoutMs，所以能配。
+- id: llm-deepseek-account
+  config:
+    retryPolicy:
+      mode: normal
+      maxRetries: 8
+      backoff:
+        initialDelayMs: 1000
+        maxDelayMs: 30000
+        jitterRatio: 0.1
+    streamIdleTimeoutMs: 60000
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      free:
+        apiKeyEnv: FREE_API_KEY
+        api: openai-completions
+        baseURL: http://127.0.0.1:8427/v1
+        models:
+          - id: buddy/deepseek-v4.1-flash
+            name: DeepSeek-V4.1-Flash · x0.11
+            contextWindow: 1000000
+            input:
+              - text
+              - image
+      qwen-token-plan-cn:
+        models:
+          - id: deepseek-v4.1-flash-1017
+            name: DeepSeek V4.1 Flash 1017
+            contextWindow: 1000000
+            maxTokens: 384000
+            input:
+              - text
+              - image
+          - id: qwen4-max
+            name: Qwen4 Max
+            contextWindow: 1000000
+            maxTokens: 262144
+            input:
+              - text
+              - image
+        apiKeyEnv: QWEN_TOKEN_PLAN_CN_API_KEY
+- id: subagent-model-selection-settings
+  name: "@deepseek-ai/dsh-tool-subagent/model-selection-settings"
+  config:
+    enabled: true
+    allowedModels:
+      - provider: command
+        model: deepseek/deepseek-v4.1-flash
+
+# ── 插件：trae-cn-provider + dsh-get-it-for-free（2026-11-15）──────
+# 两个包已在 node_modules，并由 PatchOverlay 持久化到
+# /sdcard/思忆集/patches/profile/，APK 升级后自动重放。
+#
+# ⚠ trae-ide 改名：原 provider id 叫 trae，与 get-it-for-free 内嵌
+# channel-pack 注册的 trae 撞名。dsh-llm.registerAdapter 是 all-or-nothing，
+# 撞名会抛 DUPLICATE_ADAPTER，而 pack 用 registerAdapterIdempotent 把该错
+# 吞掉 —— 结果是 pack 的 28 个 trae 模型被静默丢弃（实测只剩 9 个）。
+# 改名后两者共存：trae=pack 账号池（能用），trae-ide=本机 8317（额度 0）。
+- insert:
+    - id: trae-cn
+      name: 'trae-cn-provider'
+      config:
+        credentialSource: oauth
+        edition: cn
+        requestStyle: chat_v3
+        appVersionCode: 20260901
+        displayName: 'Trae CN'
+        loginCommand: trae-login
+        settingsNs: trae-cn-provider
+        mountOpenAIEndpoint: true
+        openAIPath: /trae-cn
+- insert:
+    - id: get-it-for-free
+      name: 'dsh-get-it-for-free'
+      config: {}
+
+# ── 插件：思忆集笔记面板（2026-11-17，D2/D3/D4）──────────────
+# 浏览器半身，宿主侧不需要注册服务：数据走 /siyi-vault 接口，
+# 那个接口由 /sdcard/思忆集/plugins/siyi-vault.js 挂在 webServer 上。
+- insert:
+    - id: siyi-notes
+      name: 'dsh-client-ui-siyi-notes'
+      config: {}
+
+# ── 插件：思忆集 PC 入口（2026-11-28）─────────────────────
+# 浏览器半身，宿主侧不注册服务（数据走 /sdcard/思忆集/plugins/siyi-pc-bridge.js）。
+- insert:
+    - id: siyi-pc
+      name: 'dsh-client-ui-siyi-pc'
+      config: {}
+
+# ── 插件：安卓能力设置页（2026-12-05）─────────────────────
+# 显示定制状态(purge是否被覆盖/模型偏好是否清空)、悬浮窗开关、权限总览。
+# 数据走 /siyi-vault/android-status；开关经 siyiDeviceBridge 落 APK capability。
+- insert:
+    - id: siyi-android
+      name: 'dsh-client-ui-siyi-android'
+      config: {}
+
+# ── 联网搜索：modsearch（2026-12-08，免Key多引擎）────────────
+- id: web
+  config:
+    searchProvider: modsearch
+    fetchProvider: http
+- insert:
+    - id: modsearch
+      name: modsearch
+      config: {}

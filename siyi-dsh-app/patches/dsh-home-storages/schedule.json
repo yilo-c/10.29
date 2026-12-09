@@ -12,7 +12,7 @@
           "id": "schedule-db296b7f-90d7-4a43-890e-310e8fd464bc",
           "kind": "weekly",
           "title": "每周额度池模型刷新",
-          "prompt": "执行每周额度池刷新：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-quota-refresh.mjs。该脚本只读模型目录价格标记与token账本，不消耗积分。完成后汇报：免费模型清单、新增/不再免费变化、用量Top。若发现新增免费模型，评估是否加入降级链；若有模型不再免费，检查是否需要调整默认模型。",
+          "prompt": "执行每周额度池刷新：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-quota-refresh.mjs && node scripts/model-select.mjs。该脚本只读模型目录价格标记与token账本，不消耗积分。完成后汇报：免费模型清单、新增/不再免费变化、用量Top、按任务类型的推荐模型（读 额度池周报-自动选模.md）。若发现新增免费模型，评估是否加入降级链；若有模型不再免费，检查是否需要调整默认模型。",
           "time": "09:00:00.000",
           "timeZone": "Asia/Shanghai",
           "weekdays": [
@@ -304,8 +304,7 @@
           ],
           "earlierRecordsUnavailable": false,
           "earlierRecordsPruned": false
-        },
-        "updatedAt": "2026-12-09T04:27:41.738Z"
+        }
       },
       "schedule-0f1ebd9c-bbf7-4948-abc7-f54998c468de": {
         "sessionId": "session-ce6c8e57-4750-4c3d-a5ae-10f97f17ddda",
@@ -387,12 +386,25 @@
           "prompt": "执行每日增量记忆提取：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-memory-extract.sh\n\n说明：脚本独立进程扫描近期真实用户会话，AI 提取稳定个人事实（学历/证书/经历/偏好/决定/约束），2-gram 去重后以 source=conversation 写入 inbox pending。约3-8分钟。\n\n你的职责：后台启动 job-memory-extract.sh（不要前台等待），完成后读 /storage/emulated/0/思忆集/knowledge/jobs/memory-extract/<当天日期>.json 和 app/evidence/memory-extract-last.json，中文汇报：扫了几个新会话、提了几条事实、去重丢弃几条、inbox 新增几条、失败数。\n硬边界：只产 inbox 候选，绝不自动 accept；不要改 vault memory；若 state.failures 显示本任务连续2天失败，明确告知用户。",
           "time": "22:00:00.000",
           "timeZone": "Asia/Shanghai",
-          "scheduledAt": "2026-12-09T06:00:00.000Z"
+          "scheduledAt": "2026-12-10T14:00:00.000Z"
         },
         "status": "active",
         "deliveryHistory": {
-          "records": [],
-          "earlierRecordsUnavailable": false
+          "records": [
+            {
+              "scheduledAt": "2026-12-09T06:00:00.000Z",
+              "deliveredAt": "2026-12-09T08:51:07.707Z",
+              "messageId": "6514895e-23a9-4434-8d50-7f59a5a64128",
+              "prompt": "执行每日增量记忆提取：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-memory-extract.sh\n\n说明：脚本独立进程扫描近期真实用户会话，AI 提取稳定个人事实（学历/证书/经历/偏好/决定/约束），2-gram 去重后以 source=conversation 写入 inbox pending。约3-8分钟。\n\n你的职责：后台启动 job-memory-extract.sh（不要前台等待），完成后读 /storage/emulated/0/思忆集/knowledge/jobs/memory-extract/<当天日期>.json 和 app/evidence/memory-extract-last.json，中文汇报：扫了几个新会话、提了几条事实、去重丢弃几条、inbox 新增几条、失败数。\n硬边界：只产 inbox 候选，绝不自动 accept；不要改 vault memory；若 state.failures 显示本任务连续2天失败，明确告知用户。"
+            }
+          ],
+          "earlierRecordsUnavailable": false,
+          "earlierRecordsPruned": false
+        },
+        "lastDelivery": {
+          "scheduledAt": "2026-12-09T06:00:00.000Z",
+          "deliveredAt": "2026-12-09T08:51:07.707Z",
+          "messageId": "6514895e-23a9-4434-8d50-7f59a5a64128"
         }
       },
       "schedule-dfa93288-68c3-4f73-8bf9-b489042af63a": {

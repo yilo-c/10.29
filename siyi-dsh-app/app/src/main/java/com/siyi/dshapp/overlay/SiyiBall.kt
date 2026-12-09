@@ -52,6 +52,9 @@ object SiyiBall {
     private var pulse: android.animation.ObjectAnimator? = null
     private var hidden = false
     private var lastState = ""
+    // SIYI-DRAG-HIDE-20261209：拖动/吸附动画期间球 View 的渲染位置滞后于逻辑位置，
+    // getLocationOnScreen 读到旧坐标会让胶囊短暂错位。照抄官方：拖动时隐藏胶囊，松手后重新对齐显示。
+    private var dragging = false
 
     // 原生 WM 胶囊（照抄官方）
     private var wm: WindowManager? = null
@@ -114,10 +117,29 @@ object SiyiBall {
                 view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                 dismissPanel(); openMain(app, voice = true)
             }
-            override fun onDragStart(control: FxControl) { reveal() }
-            override fun onDrag(control: FxControl, x: Float, y: Float) { placeCapsule() }
-            override fun onDragEnd(control: FxControl, x: Float, y: Float) { placeCapsule(); scheduleHide() }
-            override fun onPositionChanged(control: FxControl, anchor: FxAnchor) { placeCapsule() }
+            // SIYI-DRAG-HIDE-20261209：拖动期球渲染位置滞后于逻辑位置，胶囊跟着会短暂高低错位。
+            // 官方做法：拖动时隐藏胶囊，松手/吸附结束再显示并对齐——避免追逐滞后坐标。
+            override fun onDragStart(control: FxControl) {
+                dragging = true
+                reveal()
+                capsule?.visibility = View.GONE
+            }
+            override fun onDrag(control: FxControl, x: Float, y: Float) {
+                // 拖动中不定位：位置读取滞后，追求逐帧对齐反而抖动。保持隐藏。
+            }
+            override fun onDragEnd(control: FxControl, x: Float, y: Float) {
+                dragging = false
+                // 吸附动画期间用已有逐帧同步把胶囊拉到最终位置；动画末帧再显示。
+                syncCapsuleFrames(0)
+                main.postDelayed({
+                    if (!dragging && lastState != "idle" && lastState.isNotEmpty()) {
+                        capsule?.visibility = View.VISIBLE
+                    }
+                    placeCapsule()
+                }, 620)
+                scheduleHide()
+            }
+            override fun onPositionChanged(control: FxControl, anchor: FxAnchor) { if (!dragging) placeCapsule() }
         })
         control.show()
         addCapsule(app)

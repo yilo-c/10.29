@@ -153,10 +153,14 @@ object SiyiBall {
             visibility = View.GONE
         }
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, dp(ctx, 36),
+            WindowManager.LayoutParams.WRAP_CONTENT, dp(ctx, 32),
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            // SIYI-SCREENCOORD-20261209：placeCapsule 用 getLocationOnScreen() 的屏幕坐标定位，
+            // 但窗口坐标系缺 FLAG_LAYOUT_IN_SCREEN 时原点在状态栏下方，必然整体下移一个状态栏高。
+            // FloatingX 宿主默认带此 flag（fx-SystemHost defaultLayoutParams），胶囊必须对齐同一坐标系。
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START }
         runCatching { wm?.addView(c, lp); capsuleAdded = true }
@@ -179,7 +183,7 @@ object SiyiBall {
         val sw = screenWidth(w)
         // SIYI-ALIGN-20261208：用球View真实尺寸（不再硬编码），inflate丢params问题导致的尺寸偏差得到修正。
         val bv = ballCtl.contentView
-        val ballW = (bv?.width?.takeIf { it > 0 } ?: dp(c.context, 72))
+        val ballW = (bv?.width?.takeIf { it > 0 } ?: dp(c.context, 48))
         val ballH = (bv?.height?.takeIf { it > 0 } ?: ballW)
         val gap = dp(c.context, 6)
         val lp = c.layoutParams as? WindowManager.LayoutParams ?: return
@@ -189,7 +193,14 @@ object SiyiBall {
         c.maxWidth = maxW
         // 用 WM 已测量好的实际宽度（setText 后 WRAP_CONTENT 窗口会自动重测），不主动 measure 以免干扰窗口布局。
         val capW = if (c.width > 0) c.width.coerceAtMost(maxW) else maxW
-        val capH = if (c.height > 0) c.height else dp(c.context, 36)
+        // SIYI-CAPHEIGHT-20261209：之前高度写死 36dp 且 placeCapsule 从不改 lp.height，
+        // 任意调 lp.y 都不可能让胶囊变大（球 48dp 时官方比例 32/48=2/3）。按球高 2/3 推导
+        // 并真正写 lp.height，用算出值定位 y（不再依赖 c.height 时序）。
+        val capH = (ballH * 2f / 3f).toInt().coerceAtLeast(dp(c.context, 32))
+        if (lp.height != capH) {
+            lp.height = capH
+            (c.background as? android.graphics.drawable.GradientDrawable)?.cornerRadius = capH / 2f
+        }
         // SIYI-REALLOC-20261208：用球View的真实屏幕坐标定位（不是FloatingX逻辑坐标）。
         // 诊断实证：半隐动画期间 fxPos 领先 realLoc 达16px，胶囊跟 fxPos 会跑到球前面，
         // 表现为"胶囊在屏幕中间不跟球"。realLoc 是球真实渲染位置，跟它才对齐。
@@ -217,8 +228,10 @@ object SiyiBall {
         val ball = android.view.LayoutInflater.from(ctx)
             .inflate(com.siyi.dshapp.R.layout.siyi_ball, null, false) as ImageView
         // SIYI-SIZE-20261208：inflate(parent=null) 会丢弃 XML 的 layoutParams，
-        // 导致 ImageView 退化成 drawable 固有尺寸(44dp)。必须显式设 72dp，球才会真正变大。
-        val px = dp(ctx, 72)
+        // 导致 ImageView 退化成 drawable 固有尺寸(44dp)。必须显式设尺寸。
+        // SIYI-BALL48-20261209：对齐官方 48dp(原 72dp 显得过大)；XML 里是 72dp
+        // 但 inflate(parent=null) 丢弃，运行时只认这里的 px，故只改此一处。
+        val px = dp(ctx, 48)
         ball.layoutParams = android.view.ViewGroup.LayoutParams(px, px)
         ballView = ball
         return ball

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SIYI-GLOW-20261209：stopped 态球 drawable，色圈光晕在悬浮窗上（胶囊不描边） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape android:shape="oval"><solid android:color="#E60F1115"/><stroke android:width="2dp" android:color="#9CA3AF"/></shape></item>
+    <item android:gravity="center" android:width="44dp" android:height="44dp"
+        android:drawable="@drawable/ic_stat_dsh"/>
+</layer-list>

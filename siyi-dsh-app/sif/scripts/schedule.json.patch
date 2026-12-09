@@ -1,0 +1,383 @@
+{
+  "unit": {
+    "name": "schedule",
+    "version": 1
+  },
+  "global": null,
+  "tables": {
+    "tasks": {
+      "schedule-db296b7f-90d7-4a43-890e-310e8fd464bc": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-db296b7f-90d7-4a43-890e-310e8fd464bc",
+          "kind": "weekly",
+          "title": "每周额度池模型刷新",
+          "prompt": "执行每周额度池刷新：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-quota-refresh.mjs。该脚本只读模型目录价格标记与token账本，不消耗积分。完成后汇报：免费模型清单、新增/不再免费变化、用量Top。若发现新增免费模型，评估是否加入降级链；若有模型不再免费，检查是否需要调整默认模型。",
+          "time": "09:00:00.000",
+          "timeZone": "Asia/Shanghai",
+          "weekdays": [
+            1
+          ],
+          "scheduledAt": "2026-12-07T01:00:00.000Z"
+        },
+        "status": "active",
+        "lastDelivery": {
+          "scheduledAt": "2026-11-30T01:00:00.000Z",
+          "deliveredAt": "2026-11-30T01:51:39.362Z",
+          "messageId": "c5abebf2-f2ce-4ec2-be02-7e930351b0d3"
+        },
+        "deliveryHistory": {
+          "records": [
+            {
+              "scheduledAt": "2026-11-23T01:00:00.000Z",
+              "deliveredAt": "2026-11-23T01:00:05.006Z",
+              "messageId": "538cc821-e41d-4433-92fc-43435cd7812e",
+              "prompt": "执行每周额度池刷新：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-quota-refresh.mjs。该脚本只读模型目录价格标记与token账本，不消耗积分。完成后汇报：免费模型清单、新增/不再免费变化、用量Top。若发现新增免费模型，评估是否加入降级链；若有模型不再免费，检查是否需要调整默认模型。"
+            },
+            {
+              "scheduledAt": "2026-11-30T01:00:00.000Z",
+              "deliveredAt": "2026-11-30T01:51:39.362Z",
+              "messageId": "c5abebf2-f2ce-4ec2-be02-7e930351b0d3",
+              "prompt": "执行每周额度池刷新：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-quota-refresh.mjs。该脚本只读模型目录价格标记与token账本，不消耗积分。完成后汇报：免费模型清单、新增/不再免费变化、用量Top。若发现新增免费模型，评估是否加入降级链；若有模型不再免费，检查是否需要调整默认模型。"
+            }
+          ],
+          "earlierRecordsUnavailable": false,
+          "earlierRecordsPruned": false
+        }
+      },
+      "schedule-3d67aced-6a5e-4b24-a81f-6b57f87e980a": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-3d67aced-6a5e-4b24-a81f-6b57f87e980a",
+          "kind": "daily",
+          "title": "每日值班报告生成",
+          "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。",
+          "time": "06:40:00.000",
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-06T22:40:00.000Z"
+        },
+        "status": "active",
+        "lastDelivery": {
+          "scheduledAt": "2026-12-05T22:40:00.000Z",
+          "deliveredAt": "2026-12-06T01:50:45.576Z",
+          "messageId": "ab724fae-a82e-47e9-831d-462bc88d2dde"
+        },
+        "deliveryHistory": {
+          "records": [
+            {
+              "scheduledAt": "2026-11-20T22:40:00.000Z",
+              "deliveredAt": "2026-11-21T01:25:47.277Z",
+              "messageId": "93850071-cd22-450b-8906-89526710fd70",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-21T22:40:00.000Z",
+              "deliveredAt": "2026-11-21T23:01:55.678Z",
+              "messageId": "699ebc68-6289-452e-b328-606d0056cc91",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-22T22:40:00.000Z",
+              "deliveredAt": "2026-11-22T23:00:30.290Z",
+              "messageId": "c8242ea6-a9b2-417f-83e8-a34334515da7",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-23T22:40:00.000Z",
+              "deliveredAt": "2026-11-23T22:40:31.929Z",
+              "messageId": "640f6f3a-11d7-4961-b50e-90fadbca7b55",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-24T22:40:00.000Z",
+              "deliveredAt": "2026-11-24T22:54:26.840Z",
+              "messageId": "306096c1-d73f-4241-81f7-bbd0478ffc71",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-25T22:40:00.000Z",
+              "deliveredAt": "2026-11-25T23:05:55.262Z",
+              "messageId": "3b65be2d-e6a3-4e2b-9d06-5099e2a719ff",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-26T22:40:00.000Z",
+              "deliveredAt": "2026-11-26T23:03:03.996Z",
+              "messageId": "5e343eb4-2b00-4c39-a303-825332bbe7ad",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-27T22:40:00.000Z",
+              "deliveredAt": "2026-11-27T22:52:04.722Z",
+              "messageId": "a469e420-ac82-4176-a41d-568b185164ab",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-28T22:40:00.000Z",
+              "deliveredAt": "2026-11-28T22:56:26.973Z",
+              "messageId": "ae9c6e6c-7ca5-4076-b4ac-fd3c7c7e1861",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-29T22:40:00.000Z",
+              "deliveredAt": "2026-11-29T23:03:17.720Z",
+              "messageId": "4b721e93-fd0a-4e44-b0e5-dbe762ce5141",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-11-30T22:40:00.000Z",
+              "deliveredAt": "2026-11-30T23:06:06.429Z",
+              "messageId": "e4f4340c-7207-44c5-ba5a-618cd761d53e",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-12-01T22:40:00.000Z",
+              "deliveredAt": "2026-12-01T23:06:38.174Z",
+              "messageId": "c38c9b59-41ec-4676-b561-10657ed92081",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-12-02T22:40:00.000Z",
+              "deliveredAt": "2026-12-02T22:55:13.129Z",
+              "messageId": "ed7ff1f2-6eaf-42f5-9364-0dcfab0e41c3",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-12-03T22:40:00.000Z",
+              "deliveredAt": "2026-12-03T22:57:21.564Z",
+              "messageId": "5a9ced80-2ee8-47e3-9e18-8dd781d4bd8e",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-12-04T22:40:00.000Z",
+              "deliveredAt": "2026-12-04T22:52:56.717Z",
+              "messageId": "b43c734d-fb17-4f85-a55e-9c7977509270",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            },
+            {
+              "scheduledAt": "2026-12-05T22:40:00.000Z",
+              "deliveredAt": "2026-12-06T01:50:45.576Z",
+              "messageId": "ab724fae-a82e-47e9-831d-462bc88d2dde",
+              "prompt": "执行每日值班报告生成：cd /storage/emulated/0/思忆集/app/sif && node scripts/duty-report.mjs。该脚本零模型调用、不消耗积分，读已有产物生成当天的小问日报。完成后简要汇报：几条规则正常、有无漏跑、雷达摘要要点。若脚本报告\"报告已存在，跳过\"，说明今天已生成，不要加 --force 覆盖，直接汇报已有报告要点即可。"
+            }
+          ],
+          "earlierRecordsUnavailable": false,
+          "earlierRecordsPruned": false
+        }
+      },
+      "schedule-c7dda16a-d4c2-4254-8491-7e8505141b73": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-c7dda16a-d4c2-4254-8491-7e8505141b73",
+          "kind": "weekly",
+          "title": "每周个人助手复盘",
+          "prompt": "执行每周复盘：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-review.mjs && node scripts/ingest-review-proposals.mjs。两个脚本都零模型调用、不消耗积分：前者生成周复盘 md（重复主题/兴趣漂移/深挖方向/被证伪信息），后者把值得入库的条目做成候选笔记到「周复盘/入库候选/」。完成后汇报：周复盘要点 + 生成几篇候选。注意：候选不是正式 vault 笔记，入库需用户审核后手动移入，绝不自动写入 vault。",
+          "time": "22:00:00.000",
+          "timeZone": "Asia/Shanghai",
+          "weekdays": [
+            7
+          ],
+          "scheduledAt": "2026-12-06T14:00:00.000Z"
+        },
+        "status": "active",
+        "lastDelivery": {
+          "scheduledAt": "2026-11-29T14:00:00.000Z",
+          "deliveredAt": "2026-11-29T14:23:19.279Z",
+          "messageId": "9ca1631c-b0a1-492e-a9a6-5d23e15e47b1"
+        },
+        "deliveryHistory": {
+          "records": [
+            {
+              "scheduledAt": "2026-11-22T14:00:00.000Z",
+              "deliveredAt": "2026-11-22T23:00:30.290Z",
+              "messageId": "c8242ea6-a9b2-417f-83e8-a34334515da7",
+              "prompt": "执行每周复盘：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-review.mjs && node scripts/ingest-review-proposals.mjs。两个脚本都零模型调用、不消耗积分：前者生成周复盘 md（重复主题/兴趣漂移/深挖方向/被证伪信息），后者把值得入库的条目做成候选笔记到「周复盘/入库候选/」。完成后汇报：周复盘要点 + 生成几篇候选。注意：候选不是正式 vault 笔记，入库需用户审核后手动移入，绝不自动写入 vault。"
+            },
+            {
+              "scheduledAt": "2026-11-29T14:00:00.000Z",
+              "deliveredAt": "2026-11-29T14:23:19.279Z",
+              "messageId": "9ca1631c-b0a1-492e-a9a6-5d23e15e47b1",
+              "prompt": "执行每周复盘：cd /storage/emulated/0/思忆集/app/sif && node scripts/weekly-review.mjs && node scripts/ingest-review-proposals.mjs。两个脚本都零模型调用、不消耗积分：前者生成周复盘 md（重复主题/兴趣漂移/深挖方向/被证伪信息），后者把值得入库的条目做成候选笔记到「周复盘/入库候选/」。完成后汇报：周复盘要点 + 生成几篇候选。注意：候选不是正式 vault 笔记，入库需用户审核后手动移入，绝不自动写入 vault。"
+            }
+          ],
+          "earlierRecordsUnavailable": false,
+          "earlierRecordsPruned": false
+        }
+      },
+      "schedule-8daa03ca-4e8f-48cf-8e1e-3ae544b1e5fc": {
+        "sessionId": "session-1c6bb75d-c1e3-4523-8dff-412d41ad7e76",
+        "record": {
+          "id": "schedule-8daa03ca-4e8f-48cf-8e1e-3ae544b1e5fc",
+          "kind": "daily",
+          "title": "岗位全量采集（西南优先）",
+          "prompt": "执行每日岗位采集（统一流水线）：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-daily-scan.sh\n\n背景：2026-12-09 起，旧的 5 路扫描（scan_jobs/national_deep/daily_wide/dc_deep/idle_public）已被统一流水线取代。新脚本 job-daily-scan.sh 内部调用画像目录的 daily_fresh_scan.mjs 15 full，自动完成：智联采集(30城)→清洗→seen_ledger去重→knockout剔除倒班/派遣/脏词→JD规则深核→ABC分档，约30-40分钟。\n\n你的职责：\n1. 用后台方式启动 job-daily-scan.sh（bash 加 & 或 run_in_background），不要前台等待。脚本独立进程跑，会话结束不影响它。\n2. 跑完后读状态文件 /storage/emulated/0/思忆集/knowledge/jobs/daily-scan/<当天日期>.json 的 status/artifacts。\n3. 读主产物 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23/岗位日报/精筛可投_<当天日期>.md，按以下口径中文汇报（每条带原始链接，没链接的不要列）：\n   - 【西南重点】成都/重庆的 A/B 档岗位，按价值分各报前3（岗位+薪资+区县+是否双休白班）；贵阳/昆明/绵阳值得看的各1-2条\n   - 【全国高质量】只报 A 档或高分岗，共不超过5条\n   - 【数据】采集总数、去重后数、A/B/坑各多少、失败数；失败点名原因\n   - 不写 vault、不入图谱、不外发笔记内容\n若 status=success 且精筛MD已生成，简要汇报即可；partial/failed 则点名缺失产物和日志 knowledge/jobs/daily-scan/<日期>.log 尾部错误。不要自己手动跑 daily_fresh_scan.mjs 或任何旧 scan 脚本（编排脚本会调）。",
+          "time": "06:00:00.000",
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-06T22:00:00.000Z"
+        },
+        "status": "active",
+        "lastDelivery": {
+          "scheduledAt": "2026-12-05T22:00:00.000Z",
+          "deliveredAt": "2026-12-06T01:50:46.183Z",
+          "messageId": "f3bf757d-9b71-4d89-b0c8-fb8a3ca5d33e"
+        },
+        "deliveryHistory": {
+          "records": [
+            {
+              "scheduledAt": "2026-11-23T22:00:00.000Z",
+              "deliveredAt": "2026-11-23T22:30:01.402Z",
+              "messageId": "b56196b2-076d-4cc5-a20b-6ee1c1a65d2c",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。"
+            },
+            {
+              "scheduledAt": "2026-11-24T22:00:00.000Z",
+              "deliveredAt": "2026-11-24T22:54:27.155Z",
+              "messageId": "a9148ab9-80a0-4b3b-9469-b74308a4e729",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。"
+            },
+            {
+              "scheduledAt": "2026-11-25T22:00:00.000Z",
+              "deliveredAt": "2026-11-25T23:05:55.660Z",
+              "messageId": "09be47b8-5750-47b0-8e2a-e2b890f7420a",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-11-26T22:00:00.000Z",
+              "deliveredAt": "2026-11-26T23:03:04.308Z",
+              "messageId": "b1551867-a755-4491-8ee3-566aa368b3e8",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-11-27T22:00:00.000Z",
+              "deliveredAt": "2026-11-27T22:52:05.050Z",
+              "messageId": "6aa498fc-6a0e-4d9d-a2b7-bab15a54c3f7",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-11-28T22:00:00.000Z",
+              "deliveredAt": "2026-11-28T22:56:27.373Z",
+              "messageId": "a4f2cc2b-882d-48cc-a42e-4cb0773c347e",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-11-29T22:00:00.000Z",
+              "deliveredAt": "2026-11-29T23:03:18.430Z",
+              "messageId": "646830f1-e075-4bb6-b9de-f380508547ef",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-11-30T22:00:00.000Z",
+              "deliveredAt": "2026-11-30T23:06:06.832Z",
+              "messageId": "3c6df6df-7765-45f4-a775-871ec41cf9a2",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-12-01T22:00:00.000Z",
+              "deliveredAt": "2026-12-01T23:06:38.619Z",
+              "messageId": "30801385-3f02-4b3f-8629-a82eb9fb0744",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-12-02T22:00:00.000Z",
+              "deliveredAt": "2026-12-02T22:55:13.549Z",
+              "messageId": "a292fb2c-ca53-4d61-8bea-dd22184ca7b9",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n5) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node idle_public_scan.mjs\n   （新增渠道闲岗扫描：上岸Claw(shanganclaw.com 公职/国企/高校岗位JSON-LD)、高校人才网、成都人才网；筛西南地区的学校后勤/图书管理/档案/办公室编外闲岗 + 国企/事业运维岗；产出 岗位日报/闲岗国企_YYYY-MM-DD.md；国聘网iguopin.com、重庆人才网为JS渲染抓不到，需人工访问）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【新增渠道闲岗】从第5路 idle_public_scan 产物里，列出西南地区\"学校后勤/图书管理/档案/办公室编外\"等公认闲岗和国企/事业运维岗，带链接和截止日；若为0条如实说明当日无新增。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】【新增渠道闲岗】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）、上岸Claw、成都人才网等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-12-03T22:00:00.000Z",
+              "deliveredAt": "2026-12-03T22:57:21.988Z",
+              "messageId": "0c26da82-b600-4cb5-bfa7-6984d2ec619a",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n5) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node idle_public_scan.mjs\n   （新增渠道闲岗扫描：上岸Claw(shanganclaw.com 公职/国企/高校岗位JSON-LD)、高校人才网、成都人才网；筛西南地区的学校后勤/图书管理/档案/办公室编外闲岗 + 国企/事业运维岗；产出 岗位日报/闲岗国企_YYYY-MM-DD.md；国聘网iguopin.com、重庆人才网为JS渲染抓不到，需人工访问）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【新增渠道闲岗】从第5路 idle_public_scan 产物里，列出西南地区\"学校后勤/图书管理/档案/办公室编外\"等公认闲岗和国企/事业运维岗，带链接和截止日；若为0条如实说明当日无新增。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】【新增渠道闲岗】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）、上岸Claw、成都人才网等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-12-04T22:00:00.000Z",
+              "deliveredAt": "2026-12-04T22:52:57.483Z",
+              "messageId": "98c2f66d-8e66-4718-bf4d-ced8a66cb48c",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n5) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node idle_public_scan.mjs\n   （新增渠道闲岗扫描：上岸Claw(shanganclaw.com 公职/国企/高校岗位JSON-LD)、高校人才网、成都人才网；筛西南地区的学校后勤/图书管理/档案/办公室编外闲岗 + 国企/事业运维岗；产出 岗位日报/闲岗国企_YYYY-MM-DD.md；国聘网iguopin.com、重庆人才网为JS渲染抓不到，需人工访问）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【新增渠道闲岗】从第5路 idle_public_scan 产物里，列出西南地区\"学校后勤/图书管理/档案/办公室编外\"等公认闲岗和国企/事业运维岗，带链接和截止日；若为0条如实说明当日无新增。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】【新增渠道闲岗】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）、上岸Claw、成都人才网等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            },
+            {
+              "scheduledAt": "2026-12-05T22:00:00.000Z",
+              "deliveredAt": "2026-12-06T01:50:46.183Z",
+              "messageId": "f3bf757d-9b71-4d89-b0c8-fb8a3ca5d33e",
+              "prompt": "约束：本会话免费模型；免费不可用则暂停不转付费；只跑本地脚本、不外发笔记内容；结果写回原产物目录，不直接写 vault、不入图谱；单个脚本失败不影响其它脚本，逐个报告成功/失败。\n\n依次执行（工作目录固定在 /storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23）：\n\n1) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node scan_jobs.mjs --pages=4 --detail=24 --zpdetail=30 --yndetail=18 --layerdetail=12\n   （平台最多：高校人才网/昆明人社/云南人才网/三层清闲岗/补充源；pages/detail 适度加大到 4/24，兼顾覆盖与耗时；产出 岗位日报/YYYY-MM-DD.md、闲岗双线_YYYY-MM-DD.md、补充源_YYYY-MM-DD.md）\n\n2) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node national_deep_scan.mjs\n   （全国深度：网络/系统运维主攻 + 软硬件结合切入；产出 岗位日报/全国深度_YYYY-MM-DD.md、全国候选_YYYY-MM-DD.json）\n\n3) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node daily_wide_scan.mjs\n   （全国双线：IT技术运维 + 消防消控闲岗；产出 岗位日报/全国双线_YYYY-MM-DD.md、全国候选2_YYYY-MM-DD.json）\n\n4) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node dc_deep_scan.mjs\n   （数据中心/算力运维深度；产出 岗位日报/数据中心运维_YYYY-MM-DD.md、数据中心候选_YYYY-MM-DD.json）\n\n5) cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node idle_public_scan.mjs\n   （新增渠道闲岗扫描：上岸Claw(shanganclaw.com 公职/国企/高校岗位JSON-LD)、高校人才网、成都人才网；筛西南地区的学校后勤/图书管理/档案/办公室编外闲岗 + 国企/事业运维岗；产出 岗位日报/闲岗国企_YYYY-MM-DD.md；国聘网iguopin.com、重庆人才网为JS渲染抓不到，需人工访问）\n\n完成后按以下口径汇报（每条带数字，西南优先、全国只要高质量）：\n- 【西南重点】先从四路产物里合并筛出成都/重庆的岗位，按价值分排序各报前 3 条（岗位+薪资+区县+价值分+是否 B 档）；再报贵阳/昆明/绵阳值得看的各 1-2 条。这是汇报重心。\n- 【全国高质量】全国范围只报 A 档或价值分 ≥ 阈值的高质量岗，共不超过 5 条（岗位+城市+薪资+价值分+为什么高质量）；低质量铺量岗不逐条报，只给总数。\n- 【闲岗线索】闲岗双线/补充源里的闲岗线索总数，成都/重庆的优先列。\n- 【新增渠道闲岗】从第5路 idle_public_scan 产物里，列出西南地区\"学校后勤/图书管理/档案/办公室编外\"等公认闲岗和国企/事业运维岗，带链接和截止日；若为0条如实说明当日无新增。\n- 【数据完整性】四路脚本各自命中数；失败脚本点名+原因；某源连续失败提示检查规则。不写 vault。\n- 【必须附链接】以上【西南重点】【全国高质量】【闲岗线索】【新增渠道闲岗】里列出的每一条岗位/线索，都必须在条目末尾附上原始链接（招聘详情页 URL 或公告 URL），没有链接的条目不要写进汇报。\n- 【平台采集核查】逐平台列出本轮采集状态：智联全国、云南人才网、高校人才网、昆明人社、三层清闲岗、官方闲岗公告（6 站）、上岸Claw、成都人才网等各自的命中数/失败数/是否 0 条；连续 0 条或失败数高的平台要点名提示检查规则或反爬。\n- 【AI读JD具体分析】对【西南重点】前3和【全国高质量】拟推荐的岗位（约10条内），不能只看标题和脚本打分；必须逐条用 read_jd.mjs 打开招聘详情页读取 JD 正文，例如：cd \"/storage/emulated/0/Download/思忆集/忆集/画像_昆明在职23\" && node read_jd.mjs <岗位num或URL>（或从候选JSON批量：node read_jd.mjs --from 岗位日报/全国候选_YYYY-MM-DD.json --city 重庆 --top N）。结合正文里的实际工作时间/班制、证书或经验门槛、岗位职责与软硬件接触面、薪资结构做具体分析：标题分高但JD含倒班/7x24/管理门槛要降权或点名排除；JD确认\"坐班/双休/长白班+技术接触\"的才列为高质量；每条给出\"JD依据\"一句（正文里的证据），不只复述结构字段。读JD只抓公开页面，不外发笔记、不写产物目录。\n- 【公司网络评价判断】对上面重点推荐的公司（约5-8家），用 web_search 搜\"<公司全名> 员工评价 加班 待遇 裁员\"、用 web_fetch 抓搜索结果/看准·职友集·脉脉等公开评价页，判断口碑、加班强度、外包/驻场身份、真假招聘风险；每条给\"口碑结论+来源链接\"，并把评价结论并入推荐总分（负面集中要降权或提示）。若 web_search 报缺 API key 或搜索页被验证码/JS 挡住导致拿不到评价，明确写\"网络评价本轮不可用（原因），改用JD+公司背景+公开已知信息判断\"，绝不编造评价内容。只读取公开网页，不外发笔记、不写产物目录。"
+            }
+          ],
+          "earlierRecordsUnavailable": false,
+          "earlierRecordsPruned": false
+        },
+        "updatedAt": "2026-12-09T04:27:41.738Z"
+      },
+      "schedule-0f1ebd9c-bbf7-4948-abc7-f54998c468de": {
+        "sessionId": "session-ce6c8e57-4750-4c3d-a5ae-10f97f17ddda",
+        "record": {
+          "id": "schedule-0f1ebd9c-bbf7-4948-abc7-f54998c468de",
+          "kind": "weekly",
+          "title": "筛选并推送考研英语二泛读文章",
+          "prompt": "你是我的考研英语泛读助手。目标：2028 年入学西南大学电子信息（专硕，考英语二），方向软硬件结合+嵌入式+机器人+AI。任务：本周筛选并推送 3 篇值得读的英文科技文章/报道，用于考研英语二泛读训练+专业素材积累。选材标准：主题限软硬件结合、嵌入式系统、机器人/具身智能、AI（模型/芯片/端侧）、半导体、通信设备；来源优先 The Economist/Nature/Science/FT（同源），其次 MIT Technology Review/IEEE Spectrum/The Verge/TechCrunch/Ars Technica（主力），以及 Anthropic/OpenAI/Google AI/NVIDIA 官方博客；难度为通识科技报道，避开 arXiv 纯论文、硬核技术文档、代码类；时效优先最近 7 天，不够放宽到 30 天；每篇必须给出真实可访问 URL，不编造、不推测标题。每篇输出格式：1）标题英文原文+中文译名；2）来源/发布日期/原文链接；3）2–3 句英文摘要（用原文关键句，不要改写）；4）5–8 个高频词/短语（附中文释义，专业术语只记一次）；5）1 个长难句（原句+断句解析+中文翻译）；6）一句话中文导读（为什么值得读，与软硬件结合/AI 的关系）。结尾固定提醒：泛读法（每篇 10–15 分钟抓主旨，不死抠词；长难句精读 1 句/天；读完不复盘全文）；本周主线提醒（数学二+英语真题单词不能停，泛读只是佐料）；一句简短英文学习激励。约束：全文中文叙述，英文原文部分保留英文；不输出政治/娱乐/体育等与考研无关新闻；若某周找不到合适文章，明确说明，不用低质量内容凑数。请联网核实最近一周的真实文章后再推送。",
+          "time": "09:00:00.000",
+          "timeZone": "Asia/Shanghai",
+          "weekdays": [
+            1
+          ],
+          "scheduledAt": "2026-12-07T01:00:00.000Z"
+        },
+        "status": "active",
+        "deliveryHistory": {
+          "records": [],
+          "earlierRecordsUnavailable": false
+        }
+      },
+      "schedule-54ddf89e-0883-4dda-8db4-5b7953a3e404": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-54ddf89e-0883-4dda-8db4-5b7953a3e404",
+          "kind": "daily",
+          "title": "每日新闻简报",
+          "prompt": "执行：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-news-brief.sh\n\n这个脚本会自己跑完并把状态写到 /storage/emulated/0/思忆集/knowledge/jobs/news-brief/<日期>.json。\n你的职责：启动脚本（快的可以前台等，慢的用后台），然后读 status.json 汇报结果。\n读 status.json 的 artifacts 字段汇报：产物是否生成、多少字节。若 status=partial 说明采集失败，列出原因。\n若今天已有 status.json 且 status=success，脚本会自动跳过，直接汇报即可。不要自己重复实现脚本的逻辑。",
+          "time": "07:45:00.000",
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-07T05:16:05.406Z"
+        },
+        "status": "active",
+        "deliveryHistory": {
+          "records": [],
+          "earlierRecordsUnavailable": false
+        }
+      },
+      "schedule-5edb936d-1234-46f6-af91-86a208701f37": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-5edb936d-1234-46f6-af91-86a208701f37",
+          "kind": "daily",
+          "title": "Hy4 免费状态探测",
+          "prompt": "执行：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-hy4-probe.sh\n\n这个脚本会自己跑完并把状态写到 /storage/emulated/0/思忆集/knowledge/jobs/hy4-probe/<日期>.json。\n你的职责：启动脚本（快的可以前台等，慢的用后台），然后读 status.json 汇报结果。\n读 status.json 的 probes 与 conclusion 字段汇报：两个模型各自可用与否、结论是什么。若结论建议切换默认模型，明确提示用户去 设置→模型服务 手动改。\n若今天已有 status.json 且 status=success，脚本会自动跳过，直接汇报即可。不要自己重复实现脚本的逻辑。",
+          "time": "09:00:00.000",
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-07T05:16:05.422Z"
+        },
+        "status": "active",
+        "deliveryHistory": {
+          "records": [],
+          "earlierRecordsUnavailable": false
+        }
+      },
+      "schedule-f8c70043-415d-4fb0-ab46-21417a4134b6": {
+        "sessionId": "session-aefa938e-ae08-4435-98f0-e778fec9097f",
+        "record": {
+          "id": "schedule-f8c70043-415d-4fb0-ab46-21417a4134b6",
+          "kind": "daily",
+          "title": "副业研究数据采集",
+          "prompt": "执行：cd /storage/emulated/0/思忆集/app/sif && sh scripts/job-research-collect.sh\n\n这个脚本会自己跑完并把状态写到 /storage/emulated/0/思忆集/knowledge/jobs/research-collect/<日期>.json。\n你的职责：启动脚本（快的可以前台等，慢的用后台），然后读 status.json 汇报结果。\n脚本只做确定性采集（抓 5 个固定源、存标题素材到 raw 文件）。你要做的是：读 status.json 里的 raw 路径 → 读那个 JSON 里各源的 titles → 结合历史方向做分析判断 → 把今日结论按既有格式追加到 /storage/emulated/0/Download/思忆集/忆集/副业研究/研究日志.md（格式：## YYYY-MM-DD 开头，含数据采集说明、来源清单、方向评分、已验证/已否定）。不要外发笔记内容，不写 vault。若某源失败如实说明。\n若今天已有 status.json 且 status=success，脚本会自动跳过，直接汇报即可。不要自己重复实现脚本的逻辑。",
+          "time": "09:30:00.000",
+          "timeZone": "Asia/Shanghai",
+          "scheduledAt": "2026-12-07T05:16:05.422Z"
+        },
+        "status": "active",
+        "deliveryHistory": {
+          "records": [],
+          "earlierRecordsUnavailable": false
+        }
+      }
+    }
+  }
+}

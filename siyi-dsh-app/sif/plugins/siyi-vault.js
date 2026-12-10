@@ -306,7 +306,7 @@ function safePath(rel) {
 //   3. 写操作必须是 application/json（挡表单 CSRF）
 //   4. 写操作限流（挡批量破坏）
 const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1'])
-const WRITE_ACTIONS = new Set(['save', 'delete', 'upload', 'folder-create', 'chat', 'subagent-create', 'inbox-add', 'inbox-accept', 'inbox-reject', 'alarm-set', 'alarm-cancel', 'mindmap-import'])   // SIYI-K1-20261123  // SIYI-A1-20261122
+const WRITE_ACTIONS = new Set(['save', 'delete', 'upload', 'folder-create', 'chat', 'subagent-create', 'inbox-add', 'inbox-accept', 'inbox-reject', 'alarm-set', 'alarm-cancel', 'automation-fire', 'automation-save', 'automation-toggle', 'automation-delete', 'mindmap-import'])   // SIYI-K1-20261123  // SIYI-A1-20261122  // SIYI-AUTO-20261210
 const RATE_LIMIT_PER_MIN = 60
 
 const writeHits = new Map()
@@ -650,6 +650,16 @@ function siyiToolLine(ev) {
   if (typeof url === 'string' && url.trim()) {
     try { return '抓取 ' + new URL(url).hostname } catch { return '抓取网页' }
   }
+  // SIYI-TOOLPATH-20261209：read/edit/write/grep/glob 等文件类工具没有 description/command/url，
+  // 之前 fallback 到裸工具名（只显示 read）。补 file_path/path/pattern/query 摘要。
+  const fp = args.file_path || args.path || d.file_path || d.path
+  if (typeof fp === 'string' && fp.trim()) {
+    const base = fp.trim().split('/').filter(Boolean).pop() || fp.trim()
+    const verb = { read: '读', edit: '改', write: '写', glob: '找', grep: '搜' }[d.name] || '文件'
+    return verb + ' ' + base.slice(0, 40)
+  }
+  const pat = args.pattern || args.query || d.pattern || d.query
+  if (typeof pat === 'string' && pat.trim()) return '搜 ' + pat.trim().slice(0, 40)
   return d.name || d.tool || '工具调用'
 }
 function siyiThoughtLine(ev) {
@@ -675,9 +685,15 @@ async function handleAgentStatus() {
     // 后端报 lastEndKind is not defined → Kotlin 收到 ok:false 直接 return → 胶囊卡住不消失）
     let lastEndKind = null, lastEndTime = 0, lastEndDetail = ''
     for (const session of sessions.list()) {
-      // 最近 60 条：覆盖一个完整 step 的 call/result/message
-      const from = Math.max(0, session.seq - 60)
-      const events = session.snapshotEvents(from)
+      // SIYI-WINDOW-20261209：60条窗口在长任务里会把 turn/start 挤出窗外 → openTurn=false
+      // → 运行中被误判 idle，胶囊消失（用户报告“用一段时间后不显示”的根因）。
+      // 改：先读120条；若窗口内没有任何 turn 边界事件，说明窗口起点落在 turn 中间，扩到全量重扫。
+      let from = Math.max(0, session.seq - 120)
+      let events = session.snapshotEvents(from)
+      let fullScan = from === 0
+      if (!events.some(e => e.type === 'turn/start' || e.type === 'turn/end')) {
+        events = session.snapshotEvents(0); fullScan = true
+      }
       let openTurn = false
       const pendingApprovals = new Map()
       let lastTool = '', lastThought = ''
@@ -721,9 +737,12 @@ async function handleAgentStatus() {
       }
       // SIYI-FIX-IDLE2-20261208：只算「最近60秒活跃 + 最近120秒有用户消息」的会话。
       // 排除纯工具调用的诊断/后台会话（它们没有 user/message），避免干扰悬浮球。
-      const recentActive = (Date.now() - lastActivity) < 60000
-      const hasRecentUser = (Date.now() - lastUserMsg) < 120000
-      if (openTurn && recentActive && hasRecentUser) {
+      // SIYI-WINDOW-20261209：hasRecentUser(120s) 会把超过2分钟的长 turn 误判 idle——去掉。
+      // 排除诊断/标题会话改用“全量扫描后仍无 user/message”；recentActive 放宽到15分钟
+      // （单个长工具调用期间可能几分钟没有新事件，openTurn 才是权威判据）。
+      const recentActive = (Date.now() - lastActivity) < 900000
+      const hasUserMsg = events.some(e => e.type === 'user/message')
+      if (openTurn && recentActive && (hasUserMsg || !fullScan)) {
         runningCount++
         if (!sessionId) {
           sessionId = session.id; state = 'running'
@@ -1761,6 +1780,123 @@ async function handleSubagentCreate(ctx, req) {
 
 // ── 路由分发 ────────────────────────────────────────────────────────────
 
+// ── SIYI-AUTOMATION-THIN-20261210：轻量自动化执行层（薄移植社区版思路）──────
+// 规则存 automation/rules.json；Kotlin AlarmManager 到点 POST automation-fire。
+// 执行复用笔记AI助手已验证的 sessionController.create + prompt 路径，不引 Room/Compose/Hilt。
+// 会话模式：shared=全部任务进一个固定「自动化总控」会话；isolated=每规则一个专属稳定会话。
+// 不做「每次 run 全新空白会话」：引擎注释明确新空白 session 可能无 preset/模型而无输出，
+// 稳定会话（首次 create 后复用）才是可靠隔离。
+const AUTOMATION_DIR = '/storage/emulated/0/思忆集/automation'
+const AUTOMATION_FILE = AUTOMATION_DIR + '/rules.json'
+const AUTO_SHARED = 'shared'
+const AUTO_ISOLATED = 'isolated'
+
+function autoLoad() {
+  try {
+    const j = JSON.parse(fs.readFileSync(AUTOMATION_FILE, 'utf8'))
+    if (j && Array.isArray(j.rules)) return j
+  } catch (e) { if (e.code !== 'ENOENT') log('automation 读取失败: ' + e.message) }
+  return { version: 1, sharedSessionId: null, rules: [] }
+}
+function autoSave(store) {
+  try { fs.mkdirSync(AUTOMATION_DIR, { recursive: true }) } catch {}
+  const tmp = AUTOMATION_FILE + '.tmp'
+  fs.writeFileSync(tmp, JSON.stringify(store, null, 2))
+  try { fs.renameSync(tmp, AUTOMATION_FILE) } catch { fs.writeFileSync(AUTOMATION_FILE, JSON.stringify(store, null, 2)) }
+}
+function autoFind(store, id) { return store.rules.find(r => r.id === id) }
+
+async function autoFire(ctx, input) {
+  const ruleId = String((input && input.ruleId) || '').trim()
+  if (!ruleId) return { code: 400, body: { ok: false, error: '缺少 ruleId' } }
+  const store = autoLoad()
+  const rule = autoFind(store, ruleId)
+  if (!rule) return { code: 404, body: { ok: false, error: '规则不存在', code: 'NOT_FOUND' } }
+  if (rule.enabled === false) return { code: 200, body: { ok: true, skipped: 'disabled', ruleId } }
+  const controller = ctx.get('sessionController', false)
+  if (!controller || typeof controller.prompt !== 'function' || typeof controller.create !== 'function') {
+    return { code: 503, body: { ok: false, error: 'sessionController 不可用', code: 'UNAVAILABLE' } }
+  }
+  let sid
+  if (rule.mode === AUTO_SHARED) {
+    if (!store.sharedSessionId) { store.sharedSessionId = ulid(); autoSave(store) }
+    sid = store.sharedSessionId
+  } else {
+    rule.mode = AUTO_ISOLATED
+    if (!rule.sessionId) { rule.sessionId = ulid(); autoSave(store) }
+    sid = rule.sessionId
+  }
+  try {
+    await controller.create({ sessionId: sid })
+    const requestId = 'auto-' + ruleId.replace(/[^a-zA-Z0-9]/g, '').slice(0, 18) + '-' + Date.now().toString(36)
+    const r = await controller.prompt({
+      requestId, sessionId: sid, mode: 'queue',
+      content: [{ type: 'text', text: String(rule.prompt || '') }],
+      clientTimeZone: 'Asia/Shanghai',
+    })
+    const accepted = !!(r && r.accepted === true)
+    rule.lastFiredAt = new Date().toISOString()
+    rule.lastStatus = accepted ? 'accepted' : 'rejected'
+    rule.lastSessionId = sid
+    autoSave(store)
+    log('automation-fire ' + rule.title + ' -> ' + sid.slice(0, 14) + ' accepted=' + accepted)
+    return { code: 200, body: { ok: true, accepted, sessionId: sid, mode: rule.mode, firedAt: rule.lastFiredAt } }
+  } catch (e) {
+    rule.lastFiredAt = new Date().toISOString()
+    rule.lastStatus = 'error:' + String(e && e.message || e).slice(0, 80)
+    try { autoSave(store) } catch {}
+    log('automation-fire 失败: ' + (e && e.message))
+    return { code: 500, body: { ok: false, error: String(e && e.message || e), code: 'FIRE_FAILED' } }
+  }
+}
+
+function autoList() {
+  const store = autoLoad()
+  return { code: 200, body: { ok: true, sharedSessionId: store.sharedSessionId, rules: store.rules } }
+}
+
+function autoSaveRule(input) {
+  const title = String((input && input.title) || '').trim().slice(0, 120)
+  const prompt = String((input && input.prompt) || '').trim()
+  if (!title || !prompt) return { code: 400, body: { ok: false, error: '标题和提示词必填' } }
+  const store = autoLoad()
+  const id = String((input && input.id) || '').trim()
+  let rule = id ? autoFind(store, id) : null
+  if (id && !rule) return { code: 404, body: { ok: false, error: '规则不存在', code: 'NOT_FOUND' } }
+  if (!rule) {
+    rule = { id: 'rule_' + ulid(), createdAt: new Date().toISOString(), sessionId: null }
+    store.rules.push(rule)
+  }
+  rule.title = title
+  rule.prompt = prompt
+  rule.enabled = input.enabled !== false
+  rule.mode = input.mode === AUTO_SHARED ? AUTO_SHARED : AUTO_ISOLATED
+  if (input.schedule && typeof input.schedule === 'object') rule.schedule = input.schedule
+  if (!rule.sessionId && rule.mode === AUTO_ISOLATED) rule.sessionId = ulid()
+  autoSave(store)
+  return { code: 200, body: { ok: true, rule } }
+}
+
+function autoToggle(input) {
+  const id = String((input && input.id) || '')
+  const store = autoLoad()
+  const rule = autoFind(store, id)
+  if (!rule) return { code: 404, body: { ok: false, error: '规则不存在', code: 'NOT_FOUND' } }
+  rule.enabled = input.enabled !== false
+  autoSave(store)
+  return { code: 200, body: { ok: true, id, enabled: rule.enabled } }
+}
+
+function autoDelete(input) {
+  const id = String((input && input.id) || '')
+  const store = autoLoad()
+  const before = store.rules.length
+  store.rules = store.rules.filter(r => r.id !== id)
+  if (store.rules.length === before) return { code: 404, body: { ok: false, error: '规则不存在', code: 'NOT_FOUND' } }
+  autoSave(store)
+  return { code: 200, body: { ok: true, id, deleted: true } }
+}
+
 export function apply(ctx, config) {
   __alarmCtx.current = ctx   // SIYI-T2A-SVC-20261123
   // SIYI-A1-PRESET-20261122：动态注册只读研究助手 preset（仅 web_search/web_fetch，无 shell/文件/设备/写入/再委派）
@@ -1840,6 +1976,20 @@ export function apply(ctx, config) {
           try { data = JSON.parse((await readBuffer(req, 2 * 1024 * 1024)).toString('utf8')) } catch { return sendJson(res, 400, { ok: false, error: 'invalid json' }) }
           const r = action === 'inbox-add' ? inboxAdd(data) : action === 'inbox-accept' ? inboxAccept(String(data.id || '')) : inboxReject(String(data.id || ''))
           return sendJson(res, r.ok ? 200 : (r.code === 'NOT_FOUND' ? 404 : 400), r)
+        }
+        if (action === 'automation-list') {
+          return sendJson(res, 200, autoList().body)
+        }
+        if (action === 'automation-fire' || action === 'automation-save' || action === 'automation-toggle' || action === 'automation-delete') {
+          if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST only' })
+          let data
+          try { data = JSON.parse((await readBuffer(req, 256 * 1024)).toString('utf8')) } catch { return sendJson(res, 400, { ok: false, error: 'invalid json' }) }
+          let r
+          if (action === 'automation-fire') r = await autoFire(ctx, data)
+          else if (action === 'automation-save') r = autoSaveRule(data)
+          else if (action === 'automation-toggle') r = autoToggle(data)
+          else r = autoDelete(data)
+          return sendJson(res, r.code, r.body)
         }
         if (action === 'alarm-status' || action === 'alarm-list') {
           try { const r = await alarmInvoke(action === 'alarm-status' ? 'device_alarm_status' : 'device_alarm_list', {}); return sendJson(res, 200, r) }

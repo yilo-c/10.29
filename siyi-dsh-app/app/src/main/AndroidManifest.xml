@@ -130,6 +130,10 @@
              authorities 必须和 Shizuku 约定一致：
                <包名>.shizuku
              多一个字符就认不到。 -->
+        <receiver
+            android:name=".KeepAliveReceiver"
+            android:exported="false" />
+
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="com.siyi.dshapp.shizuku"

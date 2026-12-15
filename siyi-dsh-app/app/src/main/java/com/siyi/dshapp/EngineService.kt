@@ -47,6 +47,7 @@ class EngineService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // 用户点了通知栏的「停止引擎」：这才是主动停止，要真的收掉进程。
         if (intent?.action == ACTION_STOP) {
+            runCatching { EngineKeepAlive.cancel(applicationContext) }
             EngineController.stop()
             DeviceBridge.stop()
             stopForeground(STOP_FOREGROUND_REMOVE)

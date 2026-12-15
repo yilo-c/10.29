@@ -47,6 +47,17 @@ object EngineKeepAlive {
         }
     }
 
+    /** 用户显式「停止引擎」时取消保活闹钟，避免心跳把引擎重新拉起。 */
+    fun cancel(ctx: Context) {
+        try {
+            val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            am.cancel(pendingIntent(ctx))
+            Log.i("SiyiKeepAlive", "cancelled by user")
+        } catch (e: Exception) {
+            Log.w("SiyiKeepAlive", "cancel failed: " + e.message)
+        }
+    }
+
     private fun pendingIntent(ctx: Context): PendingIntent {
         val i = Intent(ctx, KeepAliveReceiver::class.java).setAction(ACTION_KEEPALIVE)
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

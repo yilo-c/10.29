@@ -58,6 +58,7 @@ class EngineService : Service() {
         Thread {
             EngineController.ensureRunning(applicationContext) { text -> update(text) }
         }.start()
+        runCatching { EngineKeepAlive.arm(applicationContext) }
         return START_STICKY
     }
 

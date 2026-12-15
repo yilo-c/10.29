@@ -15,6 +15,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         installCrashHandler()
+        runCatching { EngineKeepAlive.arm(applicationContext) }
         // 自检钩子：验证「崩溃捕获是否真的落盘」—— 这件事只有真崩一次才知道。
         //
         // ⚠ 用文件而不是广播触发。广播要在 Manifest 里注册 receiver 并导出，

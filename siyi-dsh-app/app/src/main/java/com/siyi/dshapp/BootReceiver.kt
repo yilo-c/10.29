@@ -28,5 +28,6 @@ class BootReceiver : BroadcastReceiver() {
                 ctx.startService(i)
             }
         }
+        runCatching { EngineKeepAlive.arm(ctx) }
     }
 }

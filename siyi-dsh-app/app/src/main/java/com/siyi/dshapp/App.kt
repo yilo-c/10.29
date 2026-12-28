@@ -16,6 +16,8 @@ class App : Application() {
         super.onCreate()
         installCrashHandler()
         runCatching { EngineKeepAlive.arm(applicationContext) }
+        // SIYI-CAPPACK-20261228：构建级能力包（assets + /sdcard/思忆集/patches/capabilities/*.json）
+        runCatching { CapabilityPacks.install(applicationContext) }
         // 自检钩子：验证「崩溃捕获是否真的落盘」—— 这件事只有真崩一次才知道。
         //
         // ⚠ 用文件而不是广播触发。广播要在 Manifest 里注册 receiver 并导出，

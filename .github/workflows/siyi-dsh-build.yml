@@ -107,7 +107,7 @@ jobs:
             bn=$(basename "$p")
             case "$SKIP_LIST" in *"$bn"*) echo "skip explicitly: $bn"; continue;; esac
             echo "apply $bn"
-            patch -p1 --fuzz=3 --forward < "$p" || { echo "PATCH FAILED: $bn"; exit 1; }
+            patch -p1 -d node_modules --fuzz=3 --forward < "$p" || { echo "PATCH FAILED: $bn"; exit 1; }
           done
 
           # 4) 注入思忆能力桥（基于新基线打补丁，不整文件覆盖）

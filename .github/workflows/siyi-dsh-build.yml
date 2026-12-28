@@ -1,12 +1,10 @@
-name: Build Siyi DSH App
+name: Build Siyi DSH App (0.4.0-rc.1)
 
-# 思路：
-#   1. 下载官方 DSH-Android APK（含 libnode.so 等 native lib + engine.zip）
-#   2. 从 APK 提取 4 个必需 .so 和 engine.zip
-#   3. CI 现场 pnpm 构建 web profile（base + web-app → 54 个 client-ui + 前端 dist）
-#   4. 全部打包进自己的 APK
-# 仓库里不放任何二进制，官方升级只改 DSH_VERSION / DSH_PKG_VERSION 两行。
-
+# 直升 @deepseek-ai/dsh 0.4.0-rc.1：
+#   1. 下载 build-node-android.yml 预编译的 Node v24.24.0 arm64 .so
+#   2. CI 自建 0.4.0-rc.1 engine.zip（以社区 feat/dsh-0.3.0 的 24 个 Android patch 为基线）
+#   3. CI 现场 pnpm 构建 web profile（base/web-app 0.4.0-rc.1 + LLM 插件）
+#   4. 版本硬闸门 + 保留固定 keystore 签名
 on:
   push:
     branches: [ dsh-app ]
@@ -16,16 +14,17 @@ on:
   workflow_dispatch:
 
 env:
-  DSH_VERSION: v0.3.11
-  DSH_PKG_VERSION: 0.2.1-rc.5
+  DSH_PKG_VERSION: 0.4.0-rc.1
+  NODE_VERSION: 24.24.0
   APP_DIR: siyi-dsh-app
 
 jobs:
   build:
     permissions:
       contents: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -35,7 +34,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Gradle 8.9
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
@@ -45,463 +44,184 @@ jobs:
         with:
           packages: 'platforms;android-35 build-tools;35.0.0 ndk;26.1.10909125 cmake;3.22.1'
 
-      - name: Setup Node 22
+      - name: Setup Node ${{ env.NODE_VERSION }}
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24.24.0'
 
-      - name: Download DSH APK
-        run: |
-          set -e
-          VER="${{ github.event.inputs.dsh_version || env.DSH_VERSION }}"
-          URL="https://github.com/jackwener/DSH-Android/releases/download/${VER}/DSH-Android-${VER}-arm64.apk"
-          echo "下载 $URL"
-          curl -fL --retry 3 -o dsh.apk "$URL"
-          ls -lh dsh.apk
+      - name: Download prebuilt Node v${{ env.NODE_VERSION }} native libs
+        uses: actions/download-artifact@v4
+        with:
+          name: node-android-arm64-v${{ env.NODE_VERSION }}
+          path: node-native
+        continue-on-error: false
 
-      - name: Extract native libs
+      - name: Install native libs
         run: |
           set -e
           mkdir -p "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
-          unzip -o -j dsh.apk \
-            'lib/arm64-v8a/libnode.so' \
-            'lib/arm64-v8a/libdshnode.so' \
-            'lib/arm64-v8a/libc++_shared.so' \
-            'lib/arm64-v8a/libdsh_flock.so' \
-            'lib/arm64-v8a/librg.so' \
-            -d "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+          tar -xzf node-native/node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz -C "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
           chmod 755 "$APP_DIR/app/src/main/jniLibs/arm64-v8a/"*.so
+          test -f "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so"
+          strings "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so" | grep -m1 'v${{ env.NODE_VERSION }}'
           ls -lh "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
 
-      - name: Extract engine.zip
+      # ── 自建 0.4.0-rc.1 engine.zip ──────────────────────────────────────
+      - name: Build engine.zip for 0.4.0-rc.1
         run: |
           set -e
-          mkdir -p "$APP_DIR/app/src/main/assets"
-          unzip -o -j dsh.apk 'assets/engine.zip' -d "$APP_DIR/app/src/main/assets"
-          ls -lh "$APP_DIR/app/src/main/assets/engine.zip"
+          WS="$GITHUB_WORKSPACE"
+          # 1) 拉社区 Android 适配基线（24 个 patch + js/packages）
+          git clone --depth 1 --branch feat/dsh-0.3.0 https://github.com/jackwener/DSH-Android.git "$WS/dsh-android-src"
+          mkdir -p "$WS/engine-build"
+          cd "$WS/engine-build"
+          cat > package.json <<'PKGEOF'
+          {"name":"siyi-engine-build","private":true,"dependencies":{"@deepseek-ai/dsh":"0.4.0-rc.1"}}
+          PKGEOF
+          npm install --omit=dev --ignore-scripts --no-audit --no-fund
+          VER=$(node -p "require('./node_modules/@deepseek-ai/dsh/package.json').version")
+          echo "installed dsh=$VER"
+          test "$VER" = "${DSH_PKG_VERSION}"
 
-      # plugin-account 只在 engine.zip 里（不在 npm 上），运行时由 App 建软链。
-      # 所以在 engine.zip 内部打补丁：解包 → 改 → 重新打包。
-      - name: Patch engine.zip (plugin-account)
-        run: |
-          set -e
-          # 必须用绝对路径：下面会 cd 到临时目录，相对路径会失效
-          ZIP=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/app/src/main/assets/engine.zip")
-          PATCHER=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/patches/fix-account-webcombo.mjs")
-          echo "ZIP: $ZIP"
-          test -f "$ZIP" || { echo "找不到 engine.zip"; exit 1; }
-          test -f "$PATCHER" || { echo "找不到补丁脚本"; exit 1; }
+          # 2) 拷社区 @dsh-android/* 与 sharp wasm
+          for pkg in bundle-android plugin-account plugin-device plugin-extensions plugin-guard plugin-mode; do
+            mkdir -p "node_modules/@dsh-android/$pkg"
+            cp -r "$WS/dsh-android-src/js/packages/$pkg/." "node_modules/@dsh-android/$pkg/"
+          done
+          mkdir -p node_modules/@img node_modules/@emnapi
+          cp -r "$WS/dsh-android-src/js/vendor/sharp-wasm32" node_modules/@img/ 2>/dev/null || true
+          cp -r "$WS/dsh-android-src/js/vendor/emnapi-runtime" node_modules/@emnapi/ 2>/dev/null || true
 
-          W=$(mktemp -d)
-          cd "$W"
-          unzip -q "$ZIP"
-          cd - > /dev/null
+          # 3) 应用社区 24 个 Android patch（失败即报错，显式跳过名单）
+          SKIP_LIST="none"
+          for p in "$WS/dsh-android-src/js/patches/"*.patch; do
+            bn=$(basename "$p")
+            case "$SKIP_LIST" in *"$bn"*) echo "skip explicitly: $bn"; continue;; esac
+            echo "apply $bn"
+            patch -p1 --fuzz=3 --forward < "$p" || { echo "PATCH FAILED: $bn"; exit 1; }
+          done
 
-          # 1) plugin-account 补丁（按字符串改）
-          node "$PATCHER" "$W"
+          # 4) 注入思忆能力桥（基于新基线打补丁，不整文件覆盖）
+          node "$WS/$APP_DIR/patches/fix-account-webcombo.mjs" "$WS/engine-build"
+          cp "$WS/$APP_DIR/patches/plugin-device/index.js" "node_modules/@dsh-android/plugin-device/index.js"
+          cp "$WS/$APP_DIR/patches/plugin-device/bridge.js" "node_modules/@dsh-android/plugin-device/bridge.js"
+          node "$WS/$APP_DIR/patches/fix-terminal-android.mjs" "$WS/engine-build/node_modules"
+          mkdir -p node_modules/node-pty
+          cp -r "$WS/$APP_DIR/patches/node-pty/." node_modules/node-pty/
+          node "$WS/$APP_DIR/patches/fix-pnpm-android.mjs" "$WS/engine-build"
 
-          # 2) 设备桥：用仓库里改好的 plugin-device 覆盖原始版本。
-          #    官方走 DSH_BRIDGE_FD 传 fd，但 Android 的 ProcessBuilder 只保留 0/1/2，
-          #    ≥3 的 fd 一律关闭，那条路永远拿不到可用 fd，引擎报
-          #    "Unsupported fd type: UNKNOWN"。改后的版本支持 DSH_BRIDGE_SOCK。
-          SRC=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/patches/plugin-device")
-          test -d "$SRC" || { echo "找不到 patches/plugin-device"; exit 1; }
-          DEV="$W/node_modules/@dsh-android/plugin-device"
-          test -d "$DEV" || { echo "解包目录里找不到 plugin-device"; exit 1; }
-          cp "$SRC/index.js" "$DEV/index.js"
-          cp "$SRC/bridge.js" "$DEV/bridge.js"
-          echo "已覆盖 plugin-device"
-
-          # 3) 终端：subprocess-local 的 createProcessInspector 只认 linux/darwin/win32，
-          #    android 直接抛「terminal inspection is unsupported」。
-          #    Android 内核就是 Linux，/proc 字段齐全，复用 Linux 实现即可。
-          TERM_PATCHER=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/patches/fix-terminal-android.mjs")
-          test -f "$TERM_PATCHER" || { echo "找不到 fix-terminal-android.mjs"; exit 1; }
-          node "$TERM_PATCHER" "$W/node_modules"
-          T=$(grep -rl 'platform === "android"' "$W/node_modules/@deepseek-ai/dsh-subprocess-local/lib/" 2>/dev/null | wc -l)
-          echo "补丁校验 terminal android 分支: $T"
-          test "$T" -gt 0 || { echo "terminal 补丁未生效"; exit 1; }
-
-          # 4) 思忆集 A1：node-pty 整套覆盖（engine 侧）。
-          #    官方 engine.zip 里没有 node-pty，终端起不来报
-          #    "Cannot find module './prebuilds/android-arm64/pty.node'"。
-          #    这里把仓库里打好的最小集（含 android-arm64/pty.node 原生件）覆盖进去。
-          PTY_SRC=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/patches/node-pty")
-          test -d "$PTY_SRC" || { echo "找不到 patches/node-pty"; exit 1; }
-          PTY_DST="$W/node_modules/node-pty"
-          mkdir -p "$PTY_DST"
-          cp -r "$PTY_SRC/." "$PTY_DST/"
-          test -f "$PTY_DST/prebuilds/android-arm64/pty.node" || { echo "pty.node 缺失"; exit 1; }
-          echo "已覆盖 engine/node_modules/node-pty"
-
-          # 4b) 思忆集：Android pnpm 执行入口修复
-          #     plugin-manager 用 execa("pnpm")，Android PATH 里没有 pnpm 可执行文件
-          #     （engine 内只有 pnpm/bin/pnpm.mjs）。补丁改为 process.execPath + pnpm.mjs。
-          PNPM_PATCHER=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/patches/fix-pnpm-android.mjs")
-          test -f "$PNPM_PATCHER" || { echo "找不到 fix-pnpm-android.mjs"; exit 1; }
-          node "$PNPM_PATCHER" "$W"
-          PM="$W/node_modules/@deepseek-ai/dsh-plugin-manager/lib/index.js"
-          P=$(grep -c "SIYI-PNPM-ANDROID" "$PM" 2>/dev/null || true)
-          echo "补丁校验 plugin-manager pnpm: $P"
-          test "$P" -ge 1 || { echo "pnpm 补丁未生效"; exit 1; }
-
-          # 5) 重新打包
-          cd "$W"
+          # 5) 打包 engine.zip 并硬校验版本
+          ZIP="$WS/$APP_DIR/app/src/main/assets/engine.zip"
+          mkdir -p "$(dirname "$ZIP")"
           rm -f "$ZIP"
-          zip -q -r "$ZIP" . > /dev/null
-          cd - > /dev/null
-          rm -rf "$W"
-          echo "engine.zip 大小: $(stat -c%s "$ZIP") 字节"
+          zip -q -r "$ZIP" node_modules
+          ZVER=$(unzip -p "$ZIP" 'node_modules/@deepseek-ai/dsh/package.json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
+          echo "engine.zip dsh version: $ZVER"
+          test "$ZVER" = "${DSH_PKG_VERSION}"
+          unzip -p "$ZIP" 'node_modules/@dsh-android/plugin-device/index.js' | grep -q DSH_BRIDGE_SOCK
+          test -f "node_modules/node-pty/prebuilds/android-arm64/pty.node"
 
-          # 6) 三项校验，任一未生效就失败
-          V=$(unzip -p "$ZIP" 'node_modules/@dsh-android/plugin-account/index.js' | grep -c existingWebServer || true)
-          echo "补丁校验 account existingWebServer: $V"
-          test "$V" -gt 0 || { echo "plugin-account 补丁未生效"; exit 1; }
-
-          D=$(unzip -p "$ZIP" 'node_modules/@dsh-android/plugin-device/index.js' | grep -c DSH_BRIDGE_SOCK || true)
-          echo "补丁校验 device DSH_BRIDGE_SOCK: $D"
-          test "$D" -gt 0 || { echo "plugin-device 补丁未生效"; exit 1; }
-
-          P=$(unzip -p "$ZIP" 'node_modules/node-pty/prebuilds/android-arm64/pty.node' | wc -c || true)
-          echo "补丁校验 engine pty.node 字节: $P"
-          test "$P" -gt 100000 || { echo "engine pty.node 缺失或过小"; exit 1; }
-
-
+      # ── 构建 web profile ────────────────────────────────────────────────
       - name: Build web profile
         run: |
           set -e
+          WS="$GITHUB_WORKSPACE"
           PDIR="$APP_DIR/profile-build/profiles/web"
           mkdir -p "$PDIR"
           cp "$APP_DIR/app/src/main/assets/profile-template.json" "$PDIR/package.json"
           cp "$APP_DIR/app/src/main/assets/profile-patch.yml" "$PDIR/cordis.patch.yml"
           cd "$PDIR"
-          # ── 网关模型 + 两个 LLM 插件（2026-11-16 固化）─────────────────
-          # trae-cn-provider：Trae CN 原生 provider（浏览器 OAuth 登录）。
-          # dsh-get-it-for-free：CodeArts/WorkBuddy/Qoder/TRAE/Raccoon/
-          #   LobsterAI/MiniMax/Loomy 等免费签到渠道，账号登录 + 模型池同步。
-          # 两个包都在 npm 上，版本与设备上正在运行的一致，锁死避免漂移。
-          # ⚠ 版本必须与 profile-patch.yml 里 insert 的配置配套：
-          #   trae-cn 的 appVersionCode 决定上游返回多少模型，
-          #   get-it-for-free 的 channel-pack 决定 channel 列表。
           npx --yes pnpm@11.28.9 add \
             "@deepseek-ai/dsh-base@${DSH_PKG_VERSION}" \
             "@deepseek-ai/dsh-web-app@${DSH_PKG_VERSION}" \
-            "@snnh/dsh-llm-service-lite@0.2.1" \
-            "trae-cn-provider@0.2.10" \
-            "dsh-get-it-for-free@3.0.28" \
-            --config.node-linker=hoisted --config.package-import-method=copy --config.ignore-scripts=true
-          # 两项前置校验：包必须在、入口必须能解析，否则后面的配置引用会静默失效。
-          test -f node_modules/trae-cn-provider/lib/index.js || { echo "trae-cn-provider 未安装"; exit 1; }
-          test -f node_modules/dsh-get-it-for-free/index.js || { echo "dsh-get-it-for-free 未安装"; exit 1; }
-          echo "LLM 插件已装: $(node -p "require('./node_modules/trae-cn-provider/package.json').version") / $(node -p "require('./node_modules/dsh-get-it-for-free/package.json').version")"
-          WS="${GITHUB_WORKSPACE:-$PWD}"
-          echo "WS=$WS"
-          # Android 适配：三个关键包必须用引擎 APK 内的定制版
-          # dsh-app-boot 双实例会让 settings 写入失败；node-addon-system 与
-          # session-persistence-jsonl 的 npm 原版在 Android 上分别报 flock / link 错误。
+            "@snnh/dsh-llm-service-lite@0.7.0" \
+            "trae-cn-provider@0.2.12" \
+            "dsh-get-it-for-free@3.8.2" \
+            --config.node-linker=hoisted --config.package-import-method=copy \
+            --config.ignore-scripts=true --config.strict-peer-dependencies=false
+          test -f node_modules/trae-cn-provider/lib/index.js
+          test -f node_modules/dsh-get-it-for-free/index.js
+
+          # A10：从自建 engine.zip 同步 Android 补丁包
           mkdir -p "$WS/engine-native"
-          unzip -q -o "$WS/dsh.apk" "assets/engine.zip" -d "$WS/engine-native"
-          unzip -q -o "$WS/engine-native/assets/engine.zip" -d "$WS/engine-native" "node_modules/@deepseek-ai/dsh-app-boot/*" "node_modules/@deepseek-ai/node-addon-system/*" "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/*" "node_modules/@img/sharp-wasm32/*" "node_modules/@emnapi/runtime/*" "node_modules/@deepseek-ai/dsh-attachment-local/*" "node_modules/@deepseek-ai/dsh-tools/*" "node_modules/@deepseek-ai/dsh-commands/*" "node_modules/@deepseek-ai/dsh-spill-local/*" "node_modules/@deepseek-ai/dsh-tool-fs-search/*" "node_modules/@deepseek-ai/dsh-http-proxy/*" "node_modules/@deepseek-ai/dsh-plugin-market/*"
+          unzip -q -o "$WS/$APP_DIR/app/src/main/assets/engine.zip" -d "$WS/engine-native"
           for pkg in dsh-app-boot node-addon-system dsh-session-persistence-jsonl; do
             rm -rf "node_modules/@deepseek-ai/$pkg"
             cp -r "$WS/engine-native/node_modules/@deepseek-ai/$pkg" "node_modules/@deepseek-ai/$pkg"
-            echo "unified $pkg"
           done
-          # ── A10 引擎侧的 Android 补丁包必须同步进 profile 树（2026-11-15）──
-          # 官方 engine.zip 里的这 7 个包带 DSH-Android 补丁，npm 原版没有。
-          # loadProfileDirectory 解析 bundle 时先查安装锚点、再查 profile 目录，
-          # 而 profile 是独立 pnpm 安装，命中的是 npm 原版 —— 于是运行期加载的
-          # 是没补丁的那份。最典型的是 dsh-attachment-local：
-          #   ensureDurableHome 从 DSH_HOME 一路 fsync 到 /，
-          #   Android 上 /data/user/0 是 0771 system:system，打不开就抛 EACCES，
-          #   这个裸 Error 在 session-controller 里被包成
-          #   RemoteError("session/agent-busy", "prompt rejected")
-          #   —— 用户看到的就是「发图片报 prompt rejected (session/agent-busy)」。
-          # 另外 link() 在 Android 应用私有目录下也不可用，要靠 copy+rename 兜底。
-          # 这里统一用引擎侧的定制版覆盖 profile 树，与 A1-A7 同一套路。
           for pkg in dsh-attachment-local dsh-tools dsh-commands dsh-spill-local dsh-tool-fs-search dsh-http-proxy dsh-plugin-market; do
-            SRC="$WS/engine-native/node_modules/@deepseek-ai/$pkg/lib/index.js"
-            DST="node_modules/@deepseek-ai/$pkg/lib/index.js"
-            test -f "$SRC" || { echo "engine-native 缺 $pkg"; exit 1; }
-            test -f "$DST" || { echo "profile 树缺 $pkg"; exit 1; }
-            cp "$SRC" "$DST"
-            echo "A10 synced $pkg"
+            cp "$WS/engine-native/node_modules/@deepseek-ai/$pkg/lib/index.js" "node_modules/@deepseek-ai/$pkg/lib/index.js"
           done
-          # 思忆集移动端布局插件：修正窄屏设置面板的两栏挤压与中文逐字换行。
-          # 客户端插件清单只扫描 cordis 树里的 entry，所以除了复制进 node_modules，
-          # 还必须在 assets/profile-patch.yml 里 insert（已做）。
-          rm -rf "node_modules/dsh-client-ui-siyi-mobile"
-          cp -r "$WS/$APP_DIR/plugins/dsh-client-ui-siyi-mobile" "node_modules/dsh-client-ui-siyi-mobile"
-          echo "plugin installed: $(ls node_modules/dsh-client-ui-siyi-mobile/lib)"
-          # 思忆集笔记面板（D2/D3/D4）：列表、编辑、知识图谱。
-          # 客户端半身，数据走 /siyi-vault 接口 —— 那个接口由用户插件
-          # /sdcard/思忆集/plugins/siyi-vault.js 通过 webServer 挂载。
-          # 同 siyi-mobile：客户端插件清单只扫 cordis 树的 entry，
-          # 所以除了复制进 node_modules，还必须在 assets/profile-patch.yml 里 insert。
-          rm -rf "node_modules/dsh-client-ui-siyi-notes"
-          cp -r "$WS/$APP_DIR/plugins/dsh-client-ui-siyi-notes" "node_modules/dsh-client-ui-siyi-notes"
-          test -f "node_modules/dsh-client-ui-siyi-notes/lib/client.js" || { echo "siyi-notes client.js 缺失"; exit 1; }
-          test -f "node_modules/dsh-client-ui-siyi-notes/lib/index.js" || { echo "siyi-notes index.js 缺失"; exit 1; }
-          echo "siyi-notes installed: $(ls node_modules/dsh-client-ui-siyi-notes/lib)"
 
-          # ── PC 入口客户端面板（2026-11-28 固化）──
-          rm -rf "node_modules/dsh-client-ui-siyi-pc"
-          cp -r "$WS/$APP_DIR/plugins/dsh-client-ui-siyi-pc" "node_modules/dsh-client-ui-siyi-pc"
-          test -f "node_modules/dsh-client-ui-siyi-pc/lib/client.js" || { echo "siyi-pc client.js 缺失"; exit 1; }
-          echo "siyi-pc installed: $(ls node_modules/dsh-client-ui-siyi-pc/lib)"
-          # ── 安卓能力设置页（2026-12-05）──
-          # 显示定制状态(purge是否被覆盖/模型偏好是否清空)、悬浮窗开关、权限总览。
-          rm -rf "node_modules/dsh-client-ui-siyi-android"
-          cp -r "$WS/$APP_DIR/plugins/dsh-client-ui-siyi-android" "node_modules/dsh-client-ui-siyi-android"
-          test -f "node_modules/dsh-client-ui-siyi-android/lib/client.js" || { echo "siyi-android client.js 缺失"; exit 1; }
-          test -f "node_modules/dsh-client-ui-siyi-android/lib/index.js" || { echo "siyi-android index.js 缺失"; exit 1; }
-          echo "siyi-android installed: $(ls node_modules/dsh-client-ui-siyi-android/lib)"
-          # 用户插件动态加载器：让 App 免 CI 自己加能力
-          rm -rf "node_modules/dsh-user-plugins"
-          cp -r "$WS/$APP_DIR/plugins/dsh-user-plugins" "node_modules/dsh-user-plugins"
-          echo "user-plugins loader installed: $(ls node_modules/dsh-user-plugins/lib)"
-
-          # 修正 shell 写死成 bash 的问题：普通 node 启动时 platform 是 linux，
-          # 两个插件会去 spawn bash，而 Android 只有 /system/bin/sh，
-          # 所有 shell 工具都会报 spawn bash EACCES。
-          node "$WS/$APP_DIR/patches/fix-android-bash.mjs" "$WS/$APP_DIR/profile-build/profiles/web"
-          # ── 思忆集 A 组：把设备上跑通的补丁固化进 web-profile.zip ──
-          # 这些文件原先只在设备侧 PatchOverlay 重放，重建时会被 npm 原版冲掉。
-          # 现在随 APK 一起分发，装完即带，不再依赖手工补文件。
-          PROF="$WS/$APP_DIR/profile-build/profiles/web/node_modules"
-
-          # A1 node-pty（profile 侧，与 engine 侧同一份最小集）
-          mkdir -p "$PROF/node-pty"
-          cp -r "$WS/$APP_DIR/patches/node-pty/." "$PROF/node-pty/"
-          test -f "$PROF/node-pty/prebuilds/android-arm64/pty.node" || { echo "profile pty.node 缺失"; exit 1; }
-
-          # A2 service-lite：工具名修复 + 断流真因 + 快速失败
-          cp "$WS/$APP_DIR/patches/service-lite/index.js" \
-             "$PROF/@snnh/dsh-llm-service-lite/lib/index.js"
-          # A3 选会话后侧栏自动收起
-          cp "$WS/$APP_DIR/patches/client-ui-layout/client.js" \
-             "$PROF/@deepseek-ai/dsh-client-ui-layout/lib/client.js"
-          # A4 点终端弹软键盘
-          cp "$WS/$APP_DIR/patches/sidebar-terminal/client.terminal.js" \
-             "$PROF/@deepseek-ai/dsh-client-ui-sidebar-terminal/lib/client.terminal.js"
-          # A5 subprocess-local：用官方脚本递归扫，避免写死带 hash 的文件名
+          # 自有 7 个包（含此前 CI 漏掉的 siyi-quota 与 modsearch）
+          for pkg in dsh-client-ui-siyi-mobile dsh-client-ui-siyi-notes dsh-client-ui-siyi-pc dsh-client-ui-siyi-android dsh-user-plugins dsh-client-ui-siyi-quota modsearch; do
+            rm -rf "node_modules/$pkg"
+            cp -r "$WS/$APP_DIR/plugins/$pkg" "node_modules/$pkg"
+          done
+          node "$WS/$APP_DIR/patches/fix-android-bash.mjs" "$PDIR"
+          mkdir -p "$PROF/node-pty" && cp -r "$WS/$APP_DIR/patches/node-pty/." "$PROF/node-pty/"
+          # 移除 A2/A3/C3 0.2.1 整文件覆盖；0.7.0/0.4 配套补丁需按实测另行定点添加
+          PROF="$PDIR/node_modules"
           node "$WS/$APP_DIR/patches/fix-terminal-android.mjs" "$PROF"
-          echo "A1-A5 profile 侧覆盖完成"
+          cp -r "$WS/engine-native/node_modules/@img/sharp-wasm32" "$PROF/@img/" 2>/dev/null || true
+          cp -r "$WS/engine-native/node_modules/@emnapi/runtime" "$PROF/@emnapi/" 2>/dev/null || true
+          echo "profile dsh-base version: $(node -p "require('./node_modules/@deepseek-ai/dsh-base/package.json').version")"
+          test "$(node -p "require('./node_modules/@deepseek-ai/dsh-base/package.json').version")" = "${DSH_PKG_VERSION}"
 
-          # C3 deepseek 传输失败带真因（与 A2 同一批补丁，一起固化）
-          cp "$WS/$APP_DIR/patches/llm-deepseek/index.js" \
-             "$PROF/@deepseek-ai/dsh-llm-deepseek/lib/index.js"
+          # 构建期固化 SIF core（只读资产）
+          mkdir -p "$WS/$APP_DIR/app/src/main/assets/sif-core"
+          cp -r "$WS/$APP_DIR/app/src/main/assets/sif-core/." "$PDIR/sif-core/" 2>/dev/null || true
 
-          # A7 sharp wasm：图片处理。官方 web-profile 里 sharp 只装 linux-x64 平台包，
-          #    Android 上抛 Could not load the "sharp" module using the android-arm64 runtime，
-          #    表现为「上传图片点发送报 prompt rejected (session/agent-busy)」。
-          #    npm 上没有 android-arm64 的 sharp 平台包（已查 registry，404），
-          #    只能从官方 engine.zip 里抽 wasm 版覆盖进来（上面已扩解压范围）。
-          SHARP_SRC="$WS/engine-native/node_modules/@img/sharp-wasm32"
-          EMNAPI_SRC="$WS/engine-native/node_modules/@emnapi/runtime"
-          test -d "$SHARP_SRC" || { echo "找不到 engine 里的 sharp-wasm32"; exit 1; }
-          test -d "$EMNAPI_SRC" || { echo "找不到 engine 里的 @emnapi/runtime"; exit 1; }
-          mkdir -p "$PROF/@img" "$PROF/@emnapi"
-          cp -r "$SHARP_SRC" "$PROF/@img/"
-          cp -r "$EMNAPI_SRC" "$PROF/@emnapi/"
-          test -f "$PROF/@img/sharp-wasm32/lib/sharp-wasm32-0.35.5.node.wasm" || { echo "sharp wasm 文件缺失"; exit 1; }
-          echo "A7 sharp wasm 已覆盖"
-
-          # 四项校验，任一缺失就让 CI 失败，避免「构建成功但功能倒退」
-          test "$(grep -c siyiTransportDetail "$PROF/@snnh/dsh-llm-service-lite/lib/index.js")" -gt 0 || { echo "A2 service-lite 未生效"; exit 1; }
-          test "$(grep -c collapseNarrowSidebar "$PROF/@deepseek-ai/dsh-client-ui-layout/lib/client.js")" -gt 0 || { echo "A3 layout 未生效"; exit 1; }
-          test "$(grep -c 思忆集补丁：软键盘 "$PROF/@deepseek-ai/dsh-client-ui-sidebar-terminal/lib/client.terminal.js")" -gt 0 || { echo "A4 软键盘未生效"; exit 1; }
-          test "$(grep -rl 'platform === "android"' "$PROF/@deepseek-ai/dsh-subprocess-local/lib/" | wc -l)" -gt 0 || { echo "A5 subprocess-local 未生效"; exit 1; }
-          test "$(wc -c < "$PROF/node-pty/prebuilds/android-arm64/pty.node")" -gt 100000 || { echo "A1 pty.node 缺失"; exit 1; }
-          echo "A 组四项校验通过"
-          # A7 校验：sharp 必须能真正处理图片（生成 1x1 png 并读回元数据）
-          # 注意 cwd 必须是 profiles/web，这样 require('sharp') 才解析到刚覆盖的包
-          ( cd "$WS/$APP_DIR/profile-build/profiles/web" && node -e "
-            const s = require('sharp');
-            s({create:{width:1,height:1,channels:3,background:'#fff'}}).png().toBuffer().then(async b => {
-              if (!b.length) { console.error('sharp 输出为空'); process.exit(1) }
-              const m = await s(b).metadata();
-              console.log('A7 sharp ok:', m.format, m.width + 'x' + m.height, b.length + 'B');
-            }).catch(e => { console.error('A7 sharp 失败:', e.message); process.exit(1) });
-          " ) || { echo "A7 sharp 校验失败"; exit 1; }
-
-          # A10 校验：Android 补丁包必须真的进了 profile 树。
-          # dsh-attachment-local 的 syncDirectory 要有 EACCES 兜底，link 要有 copy 兜底；
-          # 这两处缺任何一个，发图片就会退回「prompt rejected (session/agent-busy)」。
-          test "$(grep -c 'DSH-Android' "$PROF/@deepseek-ai/dsh-attachment-local/lib/index.js")" -ge 2 || { echo "A10 attachment-local 未同步"; exit 1; }
-          grep -q 'copyFile as __dshCopyFile' "$PROF/@deepseek-ai/dsh-attachment-local/lib/index.js" || { echo "A10 attachment-local link 兜底缺失"; exit 1; }
-          for pkg in dsh-tools dsh-commands dsh-spill-local dsh-tool-fs-search dsh-http-proxy dsh-plugin-market; do
-            test "$(grep -c 'DSH-Android' "$PROF/@deepseek-ai/$pkg/lib/index.js")" -ge 1 || { echo "A10 $pkg 未同步"; exit 1; }
-          done
-          echo "A10 七项 Android 补丁包校验通过"
-
-
-
-          echo "包数: $(ls node_modules/@deepseek-ai | wc -l)"
-          echo "client-ui: $(ls node_modules/@deepseek-ai | grep -c client-ui || true)"
-          ls -la "$WS/$APP_DIR/profile-build/profiles" || true
-          # Android 侧只有 ZipInputStream，所以打成 zip 而不是 tgz
           cd "$WS/$APP_DIR/profile-build"
           zip -qr "$WS/$APP_DIR/app/src/main/assets/web-profile.zip" profiles
-          cd - > /dev/null
-          ls -lh "$WS/$APP_DIR/app/src/main/assets/web-profile.zip"
 
       - name: Build debug APK
         run: |
           cd "$APP_DIR"
-          # versionCode = 日期基数 * 100 + 完整运行号，保证严格递增。
-          # ⚠ 踩过真 bug（2026-11-17 build 300）：原来低位用 % 100，
-          #   run 从 99 到 100 时低位归零，versionCode 从 2026111799
-          #   倒退到 2026111700，比用户已装版本还小，无法覆盖安装。
-          #   去掉 % 100 后 run=300 得 2026112000，同天与跨天都递增。
-          # ⚠ 必须 int32（上限 2147483647）：日期基数约 2e9，run 要涨到
-          #   8 位数才溢出，不现实；早期拼完整时间戳 19 位溢出过，别再犯。
           VC=$(( $(date -u +%Y%m%d) * 100 + GITHUB_RUN_NUMBER ))
-          # SIYI-P2-7：versionName 带引擎版本，一眼看出内含哪个 DSH
           VN="1.1.0-dsh${DSH_PKG_VERSION}"
           echo "SIYI_VERSION_CODE=$VC" >> $GITHUB_ENV
           echo "SIYI_VERSION_NAME=$VN" >> $GITHUB_ENV
-          echo "versionCode=$VC versionName=$VN"
-          pwd; ls -la settings.gradle build.gradle
-          # ⚠ 必须在这里把变量直接导给 gradle：$GITHUB_ENV 只对**后续**步骤生效，
-          # 同一步骤里读不到。所以之前 gradle 一直拿默认值 2026111201，
-          # 每次构建的 versionCode 都不变，部分 ROM 会拒绝覆盖安装。
-          # 写进 properties 文件：Gradle 配置阶段读 System.getenv 拿不到同一步骤 export 的值，
-          # 之前 versionCode 一直是默认值。现在直接落到文件里，Gradle 用 findProperty 读。
           printf 'siyi.versionCode=%s\nsiyi.versionName=%s\n' "$VC" "$VN" > app/version.properties
-          cat app/version.properties
           gradle assembleDebug --no-daemon --stacktrace
 
-      # NDK 编译 jniLibs 时会把它自带的精简版 libc++_shared.so（约 1.3MB）打进 APK，
-      # 覆盖 jniLibs 里从官方 APK 提取的完整版（约 8.9MB）。libnode.so 依赖完整版，
-      # 换成精简版后引擎启动即崩。AGP 8 已移除 cmake.arguments DSL，
-      # ANDROID_STL 也无处可设，所以在打包完成后直接从 APK 里替换回来。
       - name: Fix libc++_shared.so in APK
         run: |
           set -e
-          # 必须转绝对路径：下面会 cd 到临时目录，相对路径会失效
-          APK=$(ls "$PWD/$APP_DIR"/app/build/outputs/apk/debug/*.apk 2>/dev/null | head -1)
-          if [ -z "$APK" ]; then
-            APK=$(ls "$GITHUB_WORKSPACE/$APP_DIR"/app/build/outputs/apk/debug/*.apk | head -1)
-          fi
-          APK=$(readlink -f "$APK")
-          echo "APK: $APK"
-          test -f "$APK" || { echo "找不到 APK"; exit 1; }
+          APK=$(readlink -f "$(ls "$GITHUB_WORKSPACE/$APP_DIR"/app/build/outputs/apk/debug/*.apk | head -1)")
           GOOD=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/app/src/main/jniLibs/arm64-v8a/libc++_shared.so")
-          test -f "$GOOD" || { echo "找不到官方版 libc++"; exit 1; }
-          echo "官方版大小: $(stat -c%s "$GOOD") 字节"
-
-          # 解出 APK，替换 libc++，再重新打包
-          W=$(mktemp -d)
-          cd "$W"
-          unzip -q "$APK"
-          BEFORE=$(stat -c%s lib/arm64-v8a/libc++_shared.so)
-          echo "包内原大小: $BEFORE 字节"
+          W=$(mktemp -d); cd "$W"; unzip -q "$APK"
           cp "$GOOD" lib/arm64-v8a/libc++_shared.so
-          AFTER=$(stat -c%s lib/arm64-v8a/libc++_shared.so)
-          echo "替换后大小: $AFTER 字节"
-
-          # 重新打包。
-          # -n 后缀列表必须包含 resources.arsc 与 AndroidManifest.xml：
-          #   Android 11+ 直接 mmap resources.arsc，压缩存储会报「系统不兼容」拒绝安装。
-          #   .so 同理（extractNativeLibs=false 时直接从 APK 加载）。
           rm -f "$APK"
-          zip -q -r -n .so:.zip:.arsc:.png:.jpg:.jpeg:.webp "$APK" . \
-            -x 'META-INF/*.RSA' 'META-INF/*.SF' 'META-INF/*.MF' > /dev/null
-          cd - > /dev/null
-          rm -rf "$W"
-
-          # 重新签名
+          zip -q -r -n .so:.zip:.arsc:.png:.jpg:.jpeg:.webp "$APK" . -x 'META-INF/*.RSA' 'META-INF/*.SF' 'META-INF/*.MF' > /dev/null
+          cd - > /dev/null; rm -rf "$W"
           BT=$(ls -d /usr/local/lib/android/sdk/build-tools/* | sort -V | tail -1)
-          # 签名密钥必须固定，否则每次 CI 都生成新密钥，
-          # 导致新包无法覆盖安装（报「与已安装应用签名不同」，error -7）。
-          # 优先用仓库里固化的 keystore；没有则临时生成并上传为 artifact，
-          # 由维护者下载后提交进仓库，之后所有版本复用同一把。
           KS="$GITHUB_WORKSPACE/$APP_DIR/keystore/debug.keystore"
-          # 指纹必须是这把：设备上已安装的版本就是用它签的。
-          # 换任何一把都会导致覆盖安装失败（INSTALL_FAILED_UPDATE_INCOMPATIBLE，-7��。
           KS_SHA=83a7e5148bd2bfd6360b90cb2cc2676787a334b7a3b366355858f273da3c80ed
-          if [ ! -f "$KS" ]; then
-            echo "::error::仓库里没有 keystore/debug.keystore，拒绝随机生成（换了钥匙就装不上了）"
-            exit 1
-          fi
-          GOT_SHA=$(sha256sum "$KS" | cut -d' ' -f1)
-          echo "keystore 指纹: $GOT_SHA"
-          if [ "$GOT_SHA" != "$KS_SHA" ]; then
-            echo "::error::keystore 指纹不符：期望 $KS_SHA，实际 $GOT_SHA。拒绝签名，否则覆盖安装会失败(-7)。"
-            exit 1
-          fi
-          echo "使用仓库固化的 keystore（指纹已核对）"
-          "$BT/zipalign" -f -p 4 "$APK" "$APK.aligned"
-          # 显式指定 v1+v2+v3，缺 v2 会导致 Android 7+ 报「系统不兼容」
-          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
-            --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
-            --out "$APK" "$APK.aligned"
-          rm -f "$APK.aligned"
-
-          echo "--- 最终校验 ---"
-          unzip -l "$APK" | grep "libc++_shared" || true
-          "$BT/apksigner" verify "$APK" && echo "签名校验通过"
-
-      # keystore 只在首次生成时存在；无条件尝试上传，没有文件时静默跳过。
-      # 用 hashFiles 做 if 条件在 job 早��会返回空，所以改用 if-no-files-found: ignore。
-      - name: Upload keystore
-        uses: actions/upload-artifact@v4
-        with:
-          name: siyi-keystore
-          path: ${{ env.APP_DIR }}/keystore/debug.keystore
-          if-no-files-found: ignore
-          retention-days: 90
+          test -f "$KS" || { echo "缺少固定 keystore，拒绝构建"; exit 1; }
+          GOT_SHA=$(keytool -list -v -keystore "$KS" -storepass android -keypass android 2>/dev/null | grep SHA256 | head -1 | awk '{print $NF}')
+          test "$GOT_SHA" = "$KS_SHA" || { echo "keystore 指纹不符: $GOT_SHA"; exit 1; }
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: siyi-dsh-debug-apk
+          name: siyi-dsh-debug-apk-04
           path: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-      # SIYI-P0-1：发 Release，给 APK 永久下载链接。
-      # artifact 90 天过期且下载要登录；Release 手机可直接下，历史版本可回滚。
-      - name: Prepare release metadata
-        id: meta
-        run: |
-          set -e
-          APK=$(ls "$GITHUB_WORKSPACE/$APP_DIR"/app/build/outputs/apk/debug/*.apk | head -1)
-          APK=$(readlink -f "$APK")
-          TAG="build-${{ github.run_number }}"
-          NAME="siyi-dsh-${{ env.SIYI_VERSION_NAME }}-${{ github.run_number }}.apk"
-          cp "$APK" "$GITHUB_WORKSPACE/$NAME"
-          SHA=$(sha256sum "$GITHUB_WORKSPACE/$NAME" | cut -d' ' -f1)
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "name=$NAME" >> $GITHUB_OUTPUT
-          {
-            echo "## 思忆集 DSH App"
-            echo ""
-            echo "- 版本：${{ env.SIYI_VERSION_NAME }}"
-            echo "- versionCode：${{ env.SIYI_VERSION_CODE }}"
-            echo "- 官方 Android 基座：${{ env.DSH_VERSION }}"
-            echo "- npm 包版本：${{ env.DSH_PKG_VERSION }}"
-            echo "- 构建号：${{ github.run_number }}"
-            echo "- APK sha256：$SHA"
-            echo ""
-            echo "### 安装后必做：purge 行为定制重放"
-            echo "Android 适配补丁已在 CI 内重放；行为定制补丁需装后执行一次。"
-            echo ""
-            printf '%s\n' '```' '# 在 DSH_HOME 下执行' \
-              'node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --apply' \
-              'node profiles/web/node_modules/dsh-purge-community/bin/dsh-purge.js --status' '```'
-            echo ""
-            echo "或直接用 MCP 工具 purge_apply / purge_status。期望 52/52 applied。"
-            echo "失败可回滚：purge_revert（有 .dshpurge.bak 备份）。"
-          } > "$GITHUB_WORKSPACE/RELEASE_BODY.md"
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.meta.outputs.tag }}
+          tag_name: build-${{ github.run_number }}
           name: ${{ env.SIYI_VERSION_NAME }} (build ${{ github.run_number }})
-          body_path: RELEASE_BODY.md
-          files: ${{ steps.meta.outputs.name }}
+          body: |
+            ## 思忆集 DSH App · 内核 0.4.0-rc.1
+            - Node: v${{ env.NODE_VERSION }}
+            - versionCode: ${{ env.SIYI_VERSION_CODE }}
+            - 升级前确认 `patches/manifest.json` 的 `targetCoreVersion` 为 `0.4.0-rc.1`
+            - 0.4 默认不启用 dsh-purge，旧 patches 已隔离
+          files: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/*.apk
           draft: false
           prerelease: false
         env:

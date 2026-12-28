@@ -205,7 +205,7 @@ jobs:
           cd - > /dev/null; rm -rf "$W"
           BT=$(ls -d /usr/local/lib/android/sdk/build-tools/* | sort -V | tail -1)
           KS="$GITHUB_WORKSPACE/$APP_DIR/keystore/debug.keystore"
-          KS_SHA=83a7e5148bd2bfd6360b90cb2cc2676787a334b7a3b366355858f273da3c80ed
+          KS_SHA=57403cb12136172a12fa3507ddbb11d4219ee7607386bb83b6b02edcea074ce9
           test -f "$KS" || { echo "缺少固定 keystore，拒绝构建"; exit 1; }
           GOT_SHA=$(keytool -list -v -keystore "$KS" -storepass android -keypass android 2>/dev/null | grep SHA256 | head -1 | sed 's/.*SHA256: //' | tr -d ':' | tr 'A-Z' 'a-z')
           test "$GOT_SHA" = "$KS_SHA" || { echo "keystore 指纹不符: $GOT_SHA"; exit 1; }

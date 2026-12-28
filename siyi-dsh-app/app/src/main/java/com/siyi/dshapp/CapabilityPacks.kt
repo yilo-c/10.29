@@ -33,7 +33,7 @@ import java.io.File
  *
  * 加载位置（后者覆盖/追加）：
  *   1. APK assets/capability-packs.json（随构建固化）
- *   2. /sdcard/思忆集/patches/capabilities/*.json（运行时改，升级不丢）
+ *   2. /sdcard/思忆集/patches/capabilities 目录下的 json 文件（运行时改，升级不丢）
  *
  * 风险等级沿用 plugin-device 的审批：非 read 的工具在 Agent 调用时仍会弹确认框。
  */

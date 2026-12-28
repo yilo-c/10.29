@@ -55,10 +55,37 @@ object PatchOverlay {
         }
     )
 
+    /** 当前内核版本（files/engine/node_modules/@deepseek-ai/dsh/package.json）。 */
+    fun coreVersion(ctx: Context): String {
+        val pkg = File(EnginePaths.engineRoot(ctx), "node_modules/@deepseek-ai/dsh/package.json")
+        if (!pkg.isFile) return ""
+        return runCatching {
+            val s = pkg.readText()
+            val re = Regex("\"version\"\\s*:\\s*\"([^\"]+)\"")
+            re.find(s)?.groupValues?.get(1) ?: ""
+        }.getOrDefault("")
+    }
+
+    /** 补丁与目标内核版本是否匹配：manifest.json 缺失/无 targetCoreVersion 时按旧行为放行。 */
+    fun isCoreCompatible(ctx: Context): Boolean {
+        val mf = File(SRC_ROOT, "manifest.json")
+        if (!mf.isFile) return true
+        val expected = runCatching {
+            val re = Regex("\"targetCoreVersion\"\\s*:\\s*\"([^\"]+)\"")
+            re.find(mf.readText())?.groupValues?.get(1) ?: ""
+        }.getOrDefault("")
+        if (expected.isBlank()) return true
+        val actual = coreVersion(ctx)
+        val ok = expected == actual || actual.startsWith(expected.trimEnd('.'))
+        if (!ok) AppLog.write("boot.log", "补丁版本门禁不通过: 期望=" + expected + " 实际=" + actual + "，跳过重放")
+        return ok
+    }
+
     /** 把共享存储的补丁重放到目标目录。 */
     @Synchronized
     fun apply(ctx: Context) {
         if (!SRC_ROOT.isDirectory) return
+        if (!isCoreCompatible(ctx)) return
         for (t in TARGETS) {
             val src = File(SRC_ROOT, t.name)
             if (!src.isDirectory) continue

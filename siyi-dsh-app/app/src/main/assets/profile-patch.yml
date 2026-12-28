@@ -1,3 +1,5 @@
+# 0.4.0-rc.1 专用 profile-patch.yml（以 2026-12-28 活体 cordis.patch.yml 为基准）
+# 校验：CI 构建前 grep -c tool-subagent-list-agents 应为 0
 # 独立启动时 base 里这四行被 profileContext 门控禁用，导致 settings 不挂载。
 # 实际运行使用的是官方 profile-boot 流程，profileContext 存在，直接解禁即可。
 - id: plugin-manager
@@ -21,93 +23,15 @@
     - id: llm-service-lite
       name: "@snnh/dsh-llm-service-lite"
       config:
-        providers:
-          local:
-            displayName: 本机网关
-            interfaceType: openai-chat-completions
-            baseURL: http://127.0.0.1:8427/v1
-            # 密钥不进版本库：运行时由 App 侧从 /sdcard/思忆集/app/gateway.key 读，
-            # 写进环境变量 SIYI_GATEWAY_KEY。没配置时用占位串避免配置校验失败，
-            # 模型调用会 401，界面会明确提示「本机网关未配置密钥」。
-            apiKey: !!js "process.env.SIYI_GATEWAY_KEY || 'unset'"
-            includeUsage: true
-            # ── 思忆集补丁 C4/C5：断流兜底（2026-11-15） ──
-            # retryPolicy 必须写在每个 provider 配置下，这是 dsh-llm-retry 的约定。
-            # 默认 maxRetries 5 / 初始 500ms / 上限 10000ms，五次不到 40 秒；
-            # 这里放长到 8 次、上限 30 秒。streamIdleTimeoutMs 从 300000 降到 60000。
-            retryPolicy:
-              mode: normal
-              maxRetries: 8
-              backoff:
-                initialDelayMs: 1000
-                maxDelayMs: 30000
-                jitterRatio: 0.1
-            streamIdleTimeoutMs: 60000
-            models:
-              - id: loomy/qwen3.8-flash
-                contextWindow: 1000000
-                maxTokens: 16384
-              - id: loomy/DeepSeek-V4.1-Flash
-                contextWindow: 1048576
-                maxTokens: 65536
-              - id: loomy/GLM-5.3-Flash
-                contextWindow: 1048576
-                maxTokens: 16384
-              - id: minimax/MiniMax-M3.1-Flash
-                contextWindow: 1000000
-                maxTokens: 131072
-              - id: buddy/deepseek-v4-flash
-                contextWindow: 262144
-                maxTokens: 16384
-              - id: buddy/hy4free
-                contextWindow: 1000000
-                maxTokens: 16384
-          # ── 思忆集 A9：Trae 本机网关（2026-11-15）──────────────
-          # 端口 8317，不需要密钥（实测带与不带 Authorization 都返回 200）。
-          # 官方 web-profile 不带这个 provider，装完默认只能用 8427 或 deepseek-account。
-          # contextWindow 只有前四个是网关报的真实值，其余网关返回 0，按 131072 保守填（推测值）。
-          trae-ide:
-            displayName: Trae IDE 本机网关
-            interfaceType: openai-chat-completions
-            baseURL: http://127.0.0.1:8317/v1
-            apiKey: unset
-            includeUsage: true
-            retryPolicy:
-              mode: normal
-              maxRetries: 8
-              backoff:
-                initialDelayMs: 1000
-                maxDelayMs: 30000
-                jitterRatio: 0.1
-            streamIdleTimeoutMs: 60000
-            models:
-              - id: Doubao-Seed-2.1-Turbo
-                contextWindow: 256000
-                maxTokens: 32768
-              - id: Doubao-Seed-Code
-                contextWindow: 256000
-                maxTokens: 32768
-              - id: deepseek-v4.1-flash
-                contextWindow: 1048576
-                maxTokens: 65536
-              - id: DeepSeek-V4-Pro-Official
-                contextWindow: 1048576
-                maxTokens: 65536
-              - id: glm-5.3-flashx
-                contextWindow: 131072
-                maxTokens: 16384
-              - id: kimi-k3.1-pro
-                contextWindow: 131072
-                maxTokens: 16384
-              - id: minimax-m3.1-flash
-                contextWindow: 131072
-                maxTokens: 16384
-              - id: qwen3.8-flash
-                contextWindow: 131072
-                maxTokens: 16384
-              - id: step-5-preview
-                contextWindow: 131072
-                maxTokens: 16384
+        providers: {}
+        # 0.4: service-lite 0.7.0 下核对 schema；如无效则移除
+        retryPolicy:
+          mode: normal
+          maxRetries: 1
+          backoff:
+            initialDelayMs: 500
+            maxDelayMs: 2000
+            jitterRatio: 0.1
 - id: agent-default-model
   config:
     provider: deepseek-account
@@ -151,8 +75,7 @@
   disabled: false
 - id: tool-subagent-fork
   disabled: false
-- id: tool-subagent-list-agents
-  disabled: false
+# 0.4 移除 tool-subagent-list-agents（dsh-web-app 已内置）
 - id: plan-mode
   disabled: false
 - id: command-compact
@@ -188,6 +111,11 @@
         approval: ask
         name: android
         description: Android 无 OS 沙箱；每个改机动作都会请求审批。
+      danger-full-access:
+        sandbox: danger-full-access
+        approval: never
+        name: 完全权限
+        description: 完全权限；工具调用不再请求审批，改机/文件/命令直接执行。
 
 # ── 思忆集 UI 插件 ──────────────────────────────────────────
 # 移动端布局补丁：设置面板在窄屏改为「顶部横向标签 + 下方内容」，
@@ -236,24 +164,92 @@
   name: "@deepseek-ai/dsh-llm-pi-ai"
   config:
     providers:
-      free:
-        apiKeyEnv: FREE_API_KEY
+      command:
+        apiKeyEnv: COMMAND_API_KEY
         api: openai-completions
-        baseURL: http://127.0.0.1:8427/v1
+        baseURL: https://api.commandcode.ai/provider/v1
         models:
-          - id: buddy/deepseek-v4.1-flash
-            name: DeepSeek-V4.1-Flash · x0.11
+          - id: deepseek/deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash (latest)
             contextWindow: 1000000
+          - id: deepseek/deepseek-v4.1-flash-fast
+            name: DeepSeek V4.1 Flash Fast (latest)
+            contextWindow: 1000000
+          - id: deepseek/deepseek-v4.1-flash-ultrafast
+            name: DeepSeek V4.1 Flash Ultrafast
+            contextWindow: 1048576
+          - id: moonshotai/Kimi-K3.1-Pro
+            name: Kimi K3.1 Pro
+            contextWindow: 1048576
+          - id: zai-org/GLM-5.4
+            name: GLM-5.4
+            contextWindow: 1000000
+          - id: minimax/minimax-m4
+            name: MiniMax M4
+            contextWindow: 1000000
+          - id: Qwen/Qwen4-Max
+            name: Qwen 4 Max
+            contextWindow: 1000000
+          - id: recursive/flint-v1.1:free
+            name: Flint 1.1
+            contextWindow: 262144
+          - id: reflection/beam-contributor:free
+            name: Beam 1.0 Contributor
+            contextWindow: 1048576
+          - id: stealth/glyph-cluster:free
+            name: Glyph Cluster
+            contextWindow: 256000
+          - id: stealth/tinsel-alpha:free
+            name: Tinsel Alpha
+            contextWindow: 1048576
+          - id: stealth/crux-alpha:free
+            name: Crux Alpha
+            contextWindow: 1048576
             input:
               - text
               - image
+          - id: meta/muse-ember-1.1:free
+            name: Muse Ember 1.1
+            contextWindow: 1048576
+            input:
+              - text
+              - image
+          - id: subquadratic/subq-savant-1.4:free
+            name: SubQ Savant 1.4
+            contextWindow: 4194304
+          - id: gpt-6.3-astra
+            name: GPT-6.3 Astra
+            contextWindow: 1050000
+          - id: gpt-6.2-astra
+            name: GPT-6.2 Astra
+            contextWindow: 1050000
+          - id: gpt-6.2-sol
+            name: GPT-6.2 Sol
+            contextWindow: 1050000
+      qwen-token-plan-cn:
+        models:
+          - id: qwen4-max
+            name: Qwen4 Max
+            contextWindow: 1000000
+            maxTokens: 262144
+            input:
+              - text
+              - image
+          - id: deepseek-v4.1-flash
+            name: DeepSeek V4.1 Flash
+            contextWindow: 1000000
+            maxTokens: 384000
+            input:
+              - text
+              - image
+        apiKeyEnv: QWEN_TOKEN_PLAN_CN_API_KEY
 - id: subagent-model-selection-settings
   name: "@deepseek-ai/dsh-tool-subagent/model-selection-settings"
   config:
     enabled: true
     allowedModels:
-      - provider: local
-        model: buddy/hy4free
+      - provider: command
+        model: deepseek/deepseek-v4.1-flash
 
 # ── 插件：trae-cn-provider + dsh-get-it-for-free（2026-11-15）──────
 # 两个包已在 node_modules，并由 PatchOverlay 持久化到
@@ -303,4 +299,20 @@
 - insert:
     - id: siyi-android
       name: 'dsh-client-ui-siyi-android'
+      config: {}
+
+# ── 联网搜索：modsearch（免Key多引擎）────────────
+- id: web
+  config:
+    searchProvider: modsearch
+    fetchProvider: http
+- insert:
+    - id: modsearch
+      name: modsearch
+      config: {}
+
+# ── 插件：思忆集额度池面板（2026-12-18）────────────────────
+- insert:
+    - id: siyi-quota
+      name: 'dsh-client-ui-siyi-quota'
       config: {}

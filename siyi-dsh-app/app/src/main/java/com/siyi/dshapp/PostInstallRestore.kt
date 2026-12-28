@@ -25,7 +25,7 @@ object PostInstallRestore {
 
     private val SDCARD = File("/sdcard/思忆集")
     private val RESTORE_DIR = File(SDCARD, "restore")
-    private val PURGE_STATE = File("data/data/com.siyi.dshapp/files/dsh-home/dsh-purge/applied.json")
+    private val PURGE_STATE = File("/data/data/com.siyi.dshapp/files/dsh-home/dsh-purge/applied.json")
 
     /** 在 PatchOverlay.apply 之后调用。返回给 boot.log 的摘要。 */
     fun run(ctx: Context): String {
@@ -98,6 +98,12 @@ object PostInstallRestore {
      * purge 会改 52 处引擎源码，属于重操作，应由用户确认（设置页有一键入口）。
      */
     private fun checkPurge(ctx: Context, sb: StringBuilder) {
+        val core = PatchOverlay.coreVersion(ctx)
+        if (!core.startsWith("0.2.")) {
+            sb.append("purge自动恢复跳过(内核" + core + "非0.2.x); ")
+            AppLog.write("boot.log", "purge 自动恢复跳过：内核 " + core + " 不在 dsh-purge-community@1.7.26 兼容范围(<0.3.0)")
+            return
+        }
         val state = File(ctx.filesDir, "dsh-home/dsh-purge/applied.json")
         if (!state.exists()) return
         val claimed = runCatching { JSONObject(state.readText()) }.getOrNull() ?: return

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "_comment": "SIYI-CAPPACK-20261228：构建级能力包示例。工具执行时把 {{参数名}} 替换成 shell 转义后的值，再交给 Shizuku(uid 2000) 执行。可在 /sdcard/思忆集/patches/capabilities/ 下追加同名格式的 *.json，无需改 Kotlin。",
+  "tools": [
+    {
+      "name": "device_app_container_ls",
+      "group": "apps",
+      "description": "用 Shizuku 列出任意应用的私有数据目录（/data/user/0/<pkg> 与 /sdcard/Android/data/<pkg>），用于定位游戏存档等文件。",
+      "risk": "read",
+      "timeoutMs": 30000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pkg": { "type": "string", "description": "包名，例如 com.xiaoji.egggame" },
+          "sub": { "type": "string", "description": "相对子路径，可空" }
+        }
+      },
+      "command": "ls -la /data/user/0/{{pkg}}/{{sub}} 2>&1; echo '---'; ls -la /sdcard/Android/data/{{pkg}}/{{sub}} 2>&1"
+    }
+  ]
+}

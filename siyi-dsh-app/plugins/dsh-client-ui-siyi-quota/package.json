@@ -1,0 +1,19 @@
+{
+  "name": "dsh-client-ui-siyi-quota",
+  "version": "0.1.0",
+  "description": "思忆集统一额度池面板：模型目录、免费资格、渠道健康、账号状态（只读 MVP）。",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": { "default": "./lib/index.js" },
+    "./client": { "default": "./lib/client.js" },
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "client": { "platform": "web", "inject": [], "immediately": true },
+    "bundle": { "patch": "./cordis.patch.yml" }
+  },
+  "engines": { "node": "^22.19.0 || >=24.0.0" },
+  "files": ["lib", "cordis.patch.yml"],
+  "license": "MIT"
+}

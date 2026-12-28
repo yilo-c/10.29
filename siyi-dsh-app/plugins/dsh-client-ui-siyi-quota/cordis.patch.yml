@@ -1,0 +1,6 @@
+# 思忆集统一额度池面板（浏览器半身）
+# 数据由 /siyi-quota-pool/*（宿主插件）提供；不可用时回退 /siyi-vault/models。
+- insert:
+    - id: siyi-quota
+      name: 'dsh-client-ui-siyi-quota'
+      config: {}

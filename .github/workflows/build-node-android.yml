@@ -9,6 +9,7 @@ on:
 env:
   NODE_VERSION: 24.24.0
   NODE_SHA256: 8ee4652b61182ed3770d20d2d2e3ac9cdab571328ebd3f0289359ae2392fbbdd
+  JOBS: "6"
 
 jobs:
   build-node:
@@ -45,7 +46,10 @@ jobs:
       - name: Build native libs
         working-directory: dsh-android/native
         run: |
-          NDK="$NDK" OUT="$GITHUB_WORKSPACE/out/arm64-v8a" bash build.sh
+          ( while true; do sleep 60; echo "[heartbeat $(date -u +%H:%M:%S)]"; done ) &
+          HB=$!
+          trap "kill $HB 2>/dev/null || true" EXIT
+          JOBS="$JOBS" NDK="$NDK" OUT="$GITHUB_WORKSPACE/out/arm64-v8a" bash build.sh
 
       - name: Verify libnode version
         run: |

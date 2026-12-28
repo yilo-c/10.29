@@ -1,0 +1,42 @@
+name: Build Node Android arm64 (prebuilt once)
+on:
+  workflow_dispatch:
+    inputs:
+      node_version:
+        description: 'Node version (no v prefix)'
+        default: '24.24.0'
+        required: true
+  release:
+    types: [published]
+env:
+  NODE_VERSION: ${{ github.event.inputs.node_version || '24.24.0' }}
+jobs:
+  build-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: jackwener/DSH-Android
+          ref: feat/dsh-0.3.0
+          path: dsh-android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "ndk;29.0.14206865" "cmake;3.22.1"
+      - name: Build native node v${{ env.NODE_VERSION }}
+        run: |
+          cd dsh-android/native
+          sed -i "s/^NODE_VERSION=.*/NODE_VERSION=${{ env.NODE_VERSION }}/" build.sh
+          NODE_VERSION=${{ env.NODE_VERSION }} sh build.sh
+      - name: Collect libs
+        run: |
+          mkdir -p out
+          find dsh-android -name 'libnode.so' -o -name 'libdshnode.so' -o -name 'libdsh_flock.so' -o -name 'librg.so' -o -name 'libc++_shared.so' | while read f; do cp "$f" out/; done
+          tar -czf node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz -C out .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-android-arm64-v${{ env.NODE_VERSION }}
+          path: node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz

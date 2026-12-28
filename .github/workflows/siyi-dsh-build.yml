@@ -159,18 +159,16 @@ jobs:
             cp -r "$WS/$APP_DIR/plugins/$pkg" "node_modules/$pkg"
           done
           node "$WS/$APP_DIR/patches/fix-android-bash.mjs" "$PDIR"
+          PROF="$PDIR/node_modules"
           mkdir -p "$PROF/node-pty" && cp -r "$WS/$APP_DIR/patches/node-pty/." "$PROF/node-pty/"
           # 移除 A2/A3/C3 0.2.1 整文件覆盖；0.7.0/0.4 配套补丁需按实测另行定点添加
-          PROF="$PDIR/node_modules"
           node "$WS/$APP_DIR/patches/fix-terminal-android.mjs" "$PROF"
           cp -r "$WS/engine-native/node_modules/@img/sharp-wasm32" "$PROF/@img/" 2>/dev/null || true
           cp -r "$WS/engine-native/node_modules/@emnapi/runtime" "$PROF/@emnapi/" 2>/dev/null || true
           echo "profile dsh-base version: $(node -p "require('./node_modules/@deepseek-ai/dsh-base/package.json').version")"
           test "$(node -p "require('./node_modules/@deepseek-ai/dsh-base/package.json').version")" = "${DSH_PKG_VERSION}"
 
-          # 构建期固化 SIF core（只读资产）
-          mkdir -p "$WS/$APP_DIR/app/src/main/assets/sif-core"
-          cp -r "$WS/$APP_DIR/app/src/main/assets/sif-core/." "$PDIR/sif-core/" 2>/dev/null || true
+          # sif-core 已在仓库 app/src/main/assets/sif-core 固化，随 APK 只读资产打包
 
           cd "$WS/$APP_DIR/profile-build"
           zip -qr "$WS/$APP_DIR/app/src/main/assets/web-profile.zip" profiles

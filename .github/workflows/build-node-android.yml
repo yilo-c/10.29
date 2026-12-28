@@ -27,10 +27,12 @@ jobs:
           sudo apt-get install -y clang lld llvm ninja-build python3 curl xz-utils patch
 
       - uses: android-actions/setup-android@v3
-      - name: Install NDK r29
+        with:
+          packages: 'ndk;29.0.14206865'
+      - name: Locate NDK r29
         run: |
-          sdkmanager "ndk;29.0.14206865"
           NDK="$(ls -d $ANDROID_HOME/ndk/29.* | tail -1)"
+          test -d "$NDK" || { echo "NDK r29 未安装"; exit 1; }
           echo "NDK=$NDK" >> $GITHUB_ENV
 
       - name: Patch Node version to 24.24.0

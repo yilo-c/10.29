@@ -61,11 +61,11 @@ object Capabilities {
             for ((k, t) in pairs) props.put(k, JSONObject().put("type", t).put("description", k))
             return JSONObject().put("type", "object").put("properties", props)
         }
-        fun add(name: String, group: String, desc: String, s: JSONObject, risk: String = "read") {
+        fun add(name: String, group: String, desc: String, s: JSONObject, risk: String = "read", timeoutMs: Int = 30_000) {
             list.put(JSONObject()
                 .put("name", name).put("group", group).put("description", desc)
                 .put("inputSchema", s).put("risk", risk)
-                .put("needsUnlock", false).put("timeoutMs", 30_000))
+                .put("needsUnlock", false).put("timeoutMs", timeoutMs))
         }
         val empty = JSONObject().put("type", "object").put("properties", JSONObject())
 
@@ -168,7 +168,24 @@ object Capabilities {
                 )
             }, "dangerous")
         add("device_shell", "meta", "执行 shell 命令（白名单前缀）。", schema("cmd" to "string"), "dangerous")
+        // SIYI-ADB-20261228：Shizuku shell（uid 2000），等价 adb shell。
+        add("device_adb_shell", "meta",
+            "用 Shizuku 以 Android shell 用户(uid 2000)执行命令，等价 adb shell。只用于普通 App 做不到的：pm、am、cmd、dumpsys、settings、wm、input、appops、logcat -d，以及 Android/data、Android/obb 下的文件。优先用专用工具（file_*、setting_put、wifi_toggle、app_*）。从 / 用 /system/bin/sh 执行，无 root、无终端；不会结束的命令在超时后终止。返回退出码与 stdout+stderr（最多 64000 字符）。",
+            schema("cmd" to "string", "timeoutMs" to "number"), "dangerous", 120_000)
+        add("device_app_data", "files",
+            "读/写任意应用私有数据目录（Android/data、Android/obb 或 /data/data/<pkg>）。需 Shizuku。",
+            schema("path" to "string", "op" to "string", "content" to "string", "maxBytes" to "number"), "dangerous", 60_000)
+        add("device_setting_put", "system",
+            "改系统设置：settings put <namespace> <key> <value>。需 Shizuku。",
+            schema("namespace" to "string", "key" to "string", "value" to "string"), "write", 30_000)
+        add("device_wifi_toggle", "system", "开关 Wi-Fi。需 Shizuku。", schema("on" to "boolean"), "write", 30_000)
+        add("device_sms_read", "comms", "读短信（最近 N 条，可按地址过滤）。需 Shizuku 读 content provider。",
+            schema("limit" to "number", "address" to "string"), "sensitive", 30_000)
         add("device_screenshot", "meta", "截屏保存到 /sdcard/思忆集/app/。", empty, "dangerous")
+        add("device_capability_packs", "meta", "列出已加载的构建级能力包工具及其来源。", empty)
+        // SIYI-CAPPACK-20261228：构建级能力包（assets + /sdcard/思忆集/patches/capabilities/*.json）
+        val packs = CapabilityPacks.descriptors()
+        for (i in 0 until packs.length()) list.put(packs.get(i))
         return list
     }
 
@@ -252,6 +269,12 @@ object Capabilities {
         "device_install_apk" -> ShizukuInstaller.install(ctx, args.optString("path"))
         "device_intent" -> intent(ctx, args)
         "device_shell" -> shell(ctx, args.optString("cmd"))
+        // SIYI-ADB-20261228：Shizuku shell 及配套能力（实现在 ShizukuTools.kt）
+        "device_adb_shell" -> ShizukuTools.adbShell(args)
+        "device_app_data" -> ShizukuTools.appData(args)
+        "device_setting_put" -> ShizukuTools.settingPut(args)
+        "device_wifi_toggle" -> ShizukuTools.wifiToggle(args)
+        "device_sms_read" -> ShizukuTools.smsRead(args)
         "device_screenshot" -> screenshot(ctx)
         "device_pick_image" -> pickOrCapture(ctx, "image/*", false)
         "device_pick_file" -> pickOrCapture(ctx, args.optString("mime", "*/*"), false)
@@ -275,7 +298,8 @@ object Capabilities {
         "device_screen_status" -> screenStatus(ctx)
         "device_screen_ocr" -> screenOcr(ctx)
         "device_gateway_status" -> gatewayStatus()
-        else -> null
+        "device_capability_packs" -> CapabilityPacks.statusJson()
+        else -> CapabilityPacks.invoke(tool, args)
     }
 
     // ── 剪贴板 ──

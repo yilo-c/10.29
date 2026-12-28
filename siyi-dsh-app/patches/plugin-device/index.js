@@ -180,7 +180,11 @@ export function apply(ctx, config = {}) {
       'device_calendar_status', 'device_usage_status', 'device_shizuku_status',
       'device_status', 'device_app_info', 'device_bridge_status',
       'device_screen_read', 'device_screen_tap', 'device_screen_swipe',
+      'device_screen_ocr',
       'device_screen_text', 'device_screen_status',
+      // SIYI-ADB-20261228：Shizuku 底层能力 + 构建级能力包
+      'device_adb_shell', 'device_app_data', 'device_setting_put',
+      'device_wifi_toggle', 'device_sms_read', 'device_capability_packs',
     ])
   ctx.provide('siyiDeviceBridge', {
     async invoke(name, args, timeoutMs = 20000) {

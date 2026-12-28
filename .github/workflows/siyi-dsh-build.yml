@@ -103,7 +103,7 @@ jobs:
 
           # 3) 应用社区 24 个 Android patch（失败即报错，显式跳过名单）
           # 0.4.0-rc.1 重基线：以下 patch 目标文件在 0.4 已变化/移除，逐个记录原因后显式跳过
-          SKIP_LIST="05-hardlink-copy-fallback.patch|09-sharp-wasm-android.patch|12-spill-sweep-android.patch|13-attachment-dir-sync-android.patch|14-llm-lite-transport-cause.patch|15-llm-lite-tool-name.patch|16-llm-lite-credential-probe.patch|17-llm-lite-system-sections.patch|18-llm-lite-quota-fastfail.patch|20-plugin-market-fetch-hook.patch|22-llm-lite-declared-reasoning.patch|23-llm-lite-responses-encrypted-reasoning.patch|26-llm-lite-usable-api-key.patch|27-llm-lite-system-sections.patch"
+          SKIP_LIST="05-hardlink-copy-fallback.patch|09-sharp-wasm-android.patch|12-spill-sweep-android.patch|13-attachment-dir-sync-android.patch|14-llm-lite-transport-cause.patch|16-llm-lite-usage-null-parse-errors.patch|17-llm-lite-reasoning-echo-gateway-compat.patch|18-llm-lite-route-headers-model-access.patch|20-plugin-market-fetch-hook.patch|22-llm-lite-declared-reasoning.patch|23-llm-lite-responses-encrypted-reasoning.patch|26-llm-lite-usable-api-key.patch|27-llm-lite-system-sections.patch"
           for p in "$WS/dsh-android-src/js/patches/"*.patch; do
             bn=$(basename "$p")
             case "$SKIP_LIST" in *"$bn"*) echo "skip explicitly: $bn"; continue;; esac

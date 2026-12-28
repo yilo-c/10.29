@@ -50,20 +50,29 @@ jobs:
           node-version: '24.24.0'
 
       - name: Download prebuilt Node v${{ env.NODE_VERSION }} native libs
+        id: node_art
         uses: actions/download-artifact@v4
         with:
           name: node-android-arm64-v${{ env.NODE_VERSION }}
           path: node-native
-        continue-on-error: false
+        continue-on-error: true
 
-      - name: Install native libs
+      - name: Install native libs (prebuilt v24.24.0, fallback community v24.22.1)
         run: |
           set -e
           mkdir -p "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
-          tar -xzf node-native/node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz -C "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+          if [ -f "node-native/node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz" ]; then
+            tar -xzf "node-native/node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz" -C "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+            echo "Using prebuilt Node v${{ env.NODE_VERSION }}"
+            strings "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so" | grep -m1 'v${{ env.NODE_VERSION }}'
+          else
+            echo "Prebuilt artifact unavailable -> fallback to community DSH-Android v0.3.11 native libs (v24.22.1)"
+            curl -fL --retry 3 -o dsh-native.apk "https://github.com/jackwener/DSH-Android/releases/download/v0.3.11/DSH-Android-v0.3.11-arm64.apk"
+            unzip -o -j dsh-native.apk 'lib/arm64-v8a/*.so' -d "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+            strings "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so" | grep -m1 'v24.22.1'
+          fi
           chmod 755 "$APP_DIR/app/src/main/jniLibs/arm64-v8a/"*.so
           test -f "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so"
-          strings "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so" | grep -m1 'v${{ env.NODE_VERSION }}'
           ls -lh "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
 
       # ── 自建 0.4.0-rc.1 engine.zip ──────────────────────────────────────

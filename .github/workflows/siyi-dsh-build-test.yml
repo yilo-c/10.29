@@ -6,6 +6,11 @@ name: Build Siyi DSH App TEST (clone, side-by-side)
 #   3. CI 现场 pnpm 构建 web profile（base/web-app 0.4.0-rc.1 + LLM 插件）
 #   4. 版本硬闸门 + 保留固定 keystore 签名
 on:
+  push:
+    branches: [ dsh-app ]
+    paths:
+      - '.github/workflows/siyi-dsh-build-test.yml'
+      - '.github/test-variant/**'
   workflow_dispatch:
 
 env:

@@ -1,0 +1,240 @@
+name: Build Siyi DSH App TEST (clone, side-by-side)
+
+# 直升 @deepseek-ai/dsh 0.4.0-rc.1：
+#   1. 下载 build-node-android.yml 预编译的 Node v24.24.0 arm64 .so
+#   2. CI 自建 0.4.0-rc.1 engine.zip（以社区 feat/dsh-0.3.0 的 24 个 Android patch 为基线）
+#   3. CI 现场 pnpm 构建 web profile（base/web-app 0.4.0-rc.1 + LLM 插件）
+#   4. 版本硬闸门 + 保留固定 keystore 签名
+on:
+  workflow_dispatch:
+
+env:
+  DSH_PKG_VERSION: 0.4.0-rc.1
+  NODE_VERSION: 24.24.0
+  APP_DIR: siyi-dsh-app
+
+jobs:
+  build:
+    permissions:
+      contents: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply TEST variant patch (package/port/sign/data-root)
+        run: |
+          set -e
+          test -f "$GITHUB_WORKSPACE/.github/test-variant/make-test-variant.mjs" || { echo "缺少 make-test-variant.mjs"; exit 1; }
+          node "$GITHUB_WORKSPACE/.github/test-variant/make-test-variant.mjs" "$APP_DIR"
+          grep -n "applicationId" "$APP_DIR/app/build.gradle" | head -3
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0 ndk;26.1.10909125 cmake;3.22.1'
+
+      - name: Setup Node ${{ env.NODE_VERSION }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+
+      - name: Download prebuilt Node v${{ env.NODE_VERSION }} native libs
+        id: node_art
+        uses: actions/download-artifact@v4
+        with:
+          name: node-android-arm64-v${{ env.NODE_VERSION }}
+          path: node-native
+        continue-on-error: true
+
+      - name: Install native libs (prebuilt v24.24.0, fallback community v24.22.1)
+        run: |
+          set -e
+          mkdir -p "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+          if [ -f "node-native/node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz" ]; then
+            tar -xzf "node-native/node-android-arm64-v${{ env.NODE_VERSION }}.tar.gz" -C "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+            echo "Using prebuilt Node v${{ env.NODE_VERSION }}"
+            strings "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so" | grep -m1 'v${{ env.NODE_VERSION }}'
+          else
+            echo "Prebuilt artifact unavailable -> fallback to community DSH-Android v0.3.11 native libs (v24.22.1)"
+            curl -fL --retry 3 -o dsh-native.apk "https://github.com/jackwener/DSH-Android/releases/download/v0.3.11/DSH-Android-v0.3.11-arm64.apk"
+            unzip -o -j dsh-native.apk 'lib/arm64-v8a/*.so' -d "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+            strings "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so" | grep -m1 'v24.22.1'
+          fi
+          chmod 755 "$APP_DIR/app/src/main/jniLibs/arm64-v8a/"*.so
+          test -f "$APP_DIR/app/src/main/jniLibs/arm64-v8a/libnode.so"
+          ls -lh "$APP_DIR/app/src/main/jniLibs/arm64-v8a"
+
+      # ── 自建 0.4.0-rc.1 engine.zip ──────────────────────────────────────
+      - name: Build engine.zip for 0.4.0-rc.1
+        run: |
+          set -e
+          WS="$GITHUB_WORKSPACE"
+          # 1) 拉社区 Android 适配基线（24 个 patch + js/packages）
+          git clone --depth 1 --branch feat/dsh-0.3.0 https://github.com/jackwener/DSH-Android.git "$WS/dsh-android-src"
+          mkdir -p "$WS/engine-build"
+          cd "$WS/engine-build"
+          cat > package.json <<'PKGEOF'
+          {"name":"siyi-engine-build","private":true,"dependencies":{"@deepseek-ai/dsh":"0.4.0-rc.1"}}
+          PKGEOF
+          npm install --omit=dev --ignore-scripts --no-audit --no-fund
+          VER=$(node -p "require('./node_modules/@deepseek-ai/dsh/package.json').version")
+          echo "installed dsh=$VER"
+          test "$VER" = "${DSH_PKG_VERSION}"
+
+          # 2) 拷社区 @dsh-android/* 与 sharp wasm
+          for pkg in bundle-android plugin-account plugin-device plugin-extensions plugin-guard plugin-mode; do
+            mkdir -p "node_modules/@dsh-android/$pkg"
+            cp -r "$WS/dsh-android-src/js/packages/$pkg/." "node_modules/@dsh-android/$pkg/"
+          done
+          mkdir -p node_modules/@img node_modules/@emnapi
+          cp -r "$WS/dsh-android-src/js/vendor/sharp-wasm32" node_modules/@img/ 2>/dev/null || true
+          cp -r "$WS/dsh-android-src/js/vendor/emnapi-runtime" node_modules/@emnapi/ 2>/dev/null || true
+
+          # 3) 应用社区 24 个 Android patch（失败即报错，显式跳过名单）
+          # 0.4.0-rc.1 重基线：以下 patch 目标文件在 0.4 已变化/移除，逐个记录原因后显式跳过
+          SKIP_LIST="05-hardlink-copy-fallback.patch|09-sharp-wasm-android.patch|12-spill-sweep-android.patch|13-attachment-dir-sync-android.patch|14-llm-lite-transport-cause.patch|16-llm-lite-usage-null-parse-errors.patch|17-llm-lite-reasoning-echo-gateway-compat.patch|18-llm-lite-route-headers-model-access.patch|20-plugin-market-fetch-hook.patch|22-llm-lite-declared-reasoning.patch|23-llm-lite-responses-encrypted-reasoning.patch|24-proxy-direct-fallback.patch|26-llm-lite-usable-api-key.patch|27-llm-lite-system-sections.patch"
+          for p in "$WS/dsh-android-src/js/patches/"*.patch; do
+            bn=$(basename "$p")
+            case "$SKIP_LIST" in *"$bn"*) echo "skip explicitly: $bn"; continue;; esac
+            echo "apply $bn"
+            patch -p1 -d node_modules --fuzz=3 --forward < "$p" || { echo "PATCH FAILED: $bn"; exit 1; }
+          done
+
+          # 4) 注入思忆能力桥（基于新基线打补丁，不整文件覆盖）
+          node "$WS/$APP_DIR/patches/fix-account-webcombo.mjs" "$WS/engine-build"
+          cp "$WS/$APP_DIR/patches/plugin-device/index.js" "node_modules/@dsh-android/plugin-device/index.js"
+          cp "$WS/$APP_DIR/patches/plugin-device/bridge.js" "node_modules/@dsh-android/plugin-device/bridge.js"
+          node "$WS/$APP_DIR/patches/fix-terminal-android.mjs" "$WS/engine-build/node_modules"
+          mkdir -p node_modules/node-pty
+          cp -r "$WS/$APP_DIR/patches/node-pty/." node_modules/node-pty/
+          node "$WS/$APP_DIR/patches/fix-pnpm-android.mjs" "$WS/engine-build"
+
+          # 5) 打包 engine.zip 并硬校验版本
+          ZIP="$WS/$APP_DIR/app/src/main/assets/engine.zip"
+          mkdir -p "$(dirname "$ZIP")"
+          rm -f "$ZIP"
+          zip -q -r "$ZIP" node_modules
+          ZVER=$(unzip -p "$ZIP" 'node_modules/@deepseek-ai/dsh/package.json' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).version))')
+          echo "engine.zip dsh version: $ZVER"
+          test "$ZVER" = "${DSH_PKG_VERSION}"
+          unzip -p "$ZIP" 'node_modules/@dsh-android/plugin-device/index.js' | grep -q DSH_BRIDGE_SOCK
+          test -f "node_modules/node-pty/prebuilds/android-arm64/pty.node"
+
+      # ── 构建 web profile ────────────────────────────────────────────────
+      - name: Build web profile
+        run: |
+          set -e
+          WS="$GITHUB_WORKSPACE"
+          PDIR="$APP_DIR/profile-build/profiles/web"
+          mkdir -p "$PDIR"
+          cp "$APP_DIR/app/src/main/assets/profile-template.json" "$PDIR/package.json"
+          cp "$APP_DIR/app/src/main/assets/profile-patch.yml" "$PDIR/cordis.patch.yml"
+          cd "$PDIR"
+          npx --yes pnpm@11.28.9 add \
+            "@deepseek-ai/dsh-base@${DSH_PKG_VERSION}" \
+            "@deepseek-ai/dsh-web-app@${DSH_PKG_VERSION}" \
+            "@snnh/dsh-llm-service-lite@0.7.0" \
+            "trae-cn-provider@0.2.12" \
+            "dsh-get-it-for-free@3.8.2" \
+            --config.node-linker=hoisted --config.package-import-method=copy \
+            --config.ignore-scripts=true --config.strict-peer-dependencies=false
+          test -f node_modules/trae-cn-provider/lib/index.js
+          test -f node_modules/dsh-get-it-for-free/index.js
+
+          # A10：从自建 engine.zip 同步 Android 补丁包
+          mkdir -p "$WS/engine-native"
+          unzip -q -o "$WS/$APP_DIR/app/src/main/assets/engine.zip" -d "$WS/engine-native"
+          for pkg in dsh-app-boot node-addon-system dsh-session-persistence-jsonl; do
+            rm -rf "node_modules/@deepseek-ai/$pkg"
+            cp -r "$WS/engine-native/node_modules/@deepseek-ai/$pkg" "node_modules/@deepseek-ai/$pkg"
+          done
+          for pkg in dsh-attachment-local dsh-tools dsh-commands dsh-spill-local dsh-tool-fs-search dsh-http-proxy dsh-plugin-market; do
+            cp "$WS/engine-native/node_modules/@deepseek-ai/$pkg/lib/index.js" "node_modules/@deepseek-ai/$pkg/lib/index.js"
+          done
+
+          # 自有 7 个包（含此前 CI 漏掉的 siyi-quota 与 modsearch）
+          for pkg in dsh-client-ui-siyi-mobile dsh-client-ui-siyi-notes dsh-client-ui-siyi-pc dsh-client-ui-siyi-android dsh-user-plugins dsh-client-ui-siyi-quota modsearch; do
+            rm -rf "node_modules/$pkg"
+            cp -r "$WS/$APP_DIR/plugins/$pkg" "node_modules/$pkg"
+          done
+          node "$WS/$APP_DIR/patches/fix-android-bash.mjs" "$PDIR"
+          PROF="$PDIR/node_modules"
+          mkdir -p "$PROF/node-pty" && cp -r "$WS/$APP_DIR/patches/node-pty/." "$PROF/node-pty/"
+          # 移除 A2/A3/C3 0.2.1 整文件覆盖；0.7.0/0.4 配套补丁需按实测另行定点添加
+          node "$WS/$APP_DIR/patches/fix-terminal-android.mjs" "$PROF"
+          cp -r "$WS/engine-native/node_modules/@img/sharp-wasm32" "$PROF/@img/" 2>/dev/null || true
+          cp -r "$WS/engine-native/node_modules/@emnapi/runtime" "$PROF/@emnapi/" 2>/dev/null || true
+          echo "profile dsh-base version: $(node -p "require('./node_modules/@deepseek-ai/dsh-base/package.json').version")"
+          test "$(node -p "require('./node_modules/@deepseek-ai/dsh-base/package.json').version")" = "${DSH_PKG_VERSION}"
+
+          # sif-core 已在仓库 app/src/main/assets/sif-core 固化，随 APK 只读资产打包
+
+          cd "$WS/$APP_DIR/profile-build"
+          zip -qr "$WS/$APP_DIR/app/src/main/assets/web-profile.zip" profiles
+
+      - name: Build debug APK
+        run: |
+          cd "$APP_DIR"
+          VC=$(( $(date -u +%Y%m%d) * 100 + GITHUB_RUN_NUMBER ))
+          VN="1.1.0-test-dsh${DSH_PKG_VERSION}"
+          echo "SIYI_VERSION_CODE=$VC" >> $GITHUB_ENV
+          echo "SIYI_VERSION_NAME=$VN" >> $GITHUB_ENV
+          printf 'siyi.versionCode=%s\nsiyi.versionName=%s\n' "$VC" "$VN" > app/version.properties
+          gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Fix libc++_shared.so in APK
+        run: |
+          set -e
+          APK=$(readlink -f "$(ls "$GITHUB_WORKSPACE/$APP_DIR"/app/build/outputs/apk/debug/*.apk | head -1)")
+          GOOD=$(readlink -f "$GITHUB_WORKSPACE/$APP_DIR/app/src/main/jniLibs/arm64-v8a/libc++_shared.so")
+          W=$(mktemp -d); cd "$W"; unzip -q "$APK"
+          cp "$GOOD" lib/arm64-v8a/libc++_shared.so
+          rm -f "$APK"
+          zip -q -r -n .so:.zip:.arsc:.png:.jpg:.jpeg:.webp "$APK" . -x 'META-INF/*.RSA' 'META-INF/*.SF' 'META-INF/*.MF' > /dev/null
+          cd - > /dev/null; rm -rf "$W"
+          BT=$(ls -d /usr/local/lib/android/sdk/build-tools/* | sort -V | tail -1)
+          KS="$GITHUB_WORKSPACE/$APP_DIR/keystore/test.keystore"
+          if [ ! -f "$KS" ]; then
+            mkdir -p "$(dirname "$KS")"
+            keytool -genkeypair -keystore "$KS" -storepass android -keypass android -alias testkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Siyi Test, OU=Test, O=Siyi, L=Kunming, C=CN" >/dev/null 2>&1
+          fi
+          GOT_SHA=$(keytool -list -v -keystore "$KS" -storepass android -keypass android 2>/dev/null | grep SHA256 | head -1 | sed "s/.*SHA256: //" | tr -d ":" | tr "A-Z" "a-z")
+          echo "test keystore sha256: $GOT_SHA"
+          "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android "$APK"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: siyi-test-debug-apk
+          path: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: test-build-${{ github.run_number }}
+          name: 思忆测试 ${{ env.SIYI_VERSION_NAME }} (build ${{ github.run_number }})
+          body: |
+            ## 思忆测试版（克隆 App）· 内核 0.4.0-rc.1
+            - 包名 com.siyi.dshapp.test，端口 3182，独立数据根 /sdcard/思忆集-测试
+            - 独立签名 keystore（与正式版不同，可并存安装）
+            - Node: v${{ env.NODE_VERSION }} / versionCode: ${{ env.SIYI_VERSION_CODE }}
+            - 仅测试用，不影响正式版数据
+          files: ${{ env.APP_DIR }}/app/build/outputs/apk/debug/*.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

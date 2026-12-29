@@ -182,6 +182,8 @@ jobs:
 
           # sif-core 已在仓库 app/src/main/assets/sif-core 固化，随 APK 只读资产打包
 
+          echo "=== profile tree ==="; ls -la "$PDIR"; ls -la "$PDIR/node_modules" | head -20; ls -la "$WS/$APP_DIR/plugins/dsh-client-ui-siyi-mobile/lib" || true
+          echo "=== cwd ==="; pwd
           test -f "$PDIR/node_modules/dsh-client-ui-siyi-mobile/lib/client.js" || { echo "缺少 siyi-mobile"; exit 1; }
           node "$GITHUB_WORKSPACE/.github/test-variant/adapt-siyi-ui-04.mjs" "$PDIR" "$WS/engine-native/node_modules"
           cd "$WS/$APP_DIR/profile-build"

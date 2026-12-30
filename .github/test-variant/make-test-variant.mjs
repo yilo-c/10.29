@@ -85,6 +85,72 @@ console.log('patched kt files:', ktCount);
   if (s.includes(oldFallback)) s = s.replace(oldFallback, newFallback);
   else console.log('WARN: isMainEngine fallback block not matched');
 
+  // 3b-2. 【核心修复】去掉 setsid：让引擎留在前台服务同一进程组，继承前台服务优先级，
+  //        避免 Android 15 / MIUI 杀掉 detached 子进程导致前端一直重连。
+  //        直接用 Process.pid() 登记真实 pid，不再依赖 /proc 扫描。
+  if (!s.includes('cmd.add("/system/bin/setsid")')) throw new Error('setsid anchor missing');
+  s = s.replace('        cmd.add("/system/bin/setsid")\n', '');
+
+  const pidThreadOld = `            // setsid 之后拿不到真实 pid（句柄指向的是 setsid 本身），
+            // 所以稍等一下扫 /proc 找到真正的引擎进程再登记。
+            Thread {
+                Thread.sleep(600)
+                val real = findEnginePid()
+                if (real > 1) {
+                    writePidFile(ctx, real)
+                    stage("引擎 pid=" + real + "（已脱离 App 进程）")
+                } else {
+                    stage("警告：找不到脱离后的引擎 pid")
+                }
+            }.start()`;
+  const pidThreadNew = `            // TEST-VARIANT: 同进程组启动，Process.pid() 直接就是引擎 pid，
+            // 不需要 /proc 扫描；引擎随前台服务存活，不会被系统当孤儿进程清理。
+            Thread {
+                Thread.sleep(600)
+                val real = pidOf(p)
+                if (real > 1) {
+                    writePidFile(ctx, real)
+                    stage("引擎 pid=" + real + "（同前台服务进程组）")
+                } else {
+                    stage("警告：pidOf 未取到引擎 pid")
+                }
+            }.start()`;
+  if (!s.includes(pidThreadOld)) throw new Error('pidThread anchor missing');
+  s = s.replace(pidThreadOld, pidThreadNew);
+
+  // 3b-3. 看门狗判死改为以 pid 文件 + isListening() 为主：
+  //       /proc 扫描读不到 cmdline 时不再立即判死，端口仍通就按存活处理。
+  const wdOld = `                if (trackedPid <= 1) trackedPid = findMainEnginePid()
+                var real = trackedPid
+                if (real > 1 && !File("/proc/$real").exists()) real = -1`;
+  const wdNew = `                // TEST-VARIANT: 优先使用 pid 文件（Process.pid() 登记），避免 /proc cmdline 权限导致误判
+                if (trackedPid <= 1) trackedPid = readPidFile(appCtx ?: ctx).firstOrNull() ?: findMainEnginePid()
+                var real = trackedPid
+                if (real > 1 && !File("/proc/$real").exists()) real = -1`;
+  if (!s.includes(wdOld)) throw new Error('watchdog anchor missing');
+  s = s.replace(wdOld, wdNew);
+
+  // 3b-4. pidOf 优先走 Process.pid()，不依赖 /proc 扫描（保留原有 fallback 但已不触发）
+  const pidOfOld = `    private fun pidOf(p: Process?): Int {
+        if (p == null) return -1
+        val direct = runCatching {
+            val m = Process::class.java.getMethod("pid")
+            (m.invoke(p) as Number).toInt()
+        }.getOrDefault(-1)
+        if (direct > 1) return direct`;
+  const pidOfNew = `    private fun pidOf(p: Process?): Int {
+        if (p == null) return -1
+        val direct = runCatching {
+            val m = Process::class.java.getMethod("pid")
+            (m.invoke(p) as Number).toInt()
+        }.getOrDefault(-1)
+        if (direct > 1) return direct
+        // TEST-VARIANT: pid 文件兜底（同进程组启动后 Process.pid() 通常已直接成功）
+        val fromFile = readPidFile(appCtx ?: ctx).lastOrNull() ?: -1
+        if (fromFile > 1) return fromFile`;
+  if (s.includes(pidOfOld)) s = s.replace(pidOfOld, pidOfNew);
+  else console.log('WARN: pidOf anchor missing');
+
   // 注入 SIYI_* 环境变量，让 sif/paths.mjs 与插件解析到测试根
   const anchor = 'pb.environment()["DSH_USER_PLUGINS"] = userPlugins.absolutePath';
   if (!s.includes(anchor)) throw new Error('DSH_USER_PLUGINS anchor missing');
@@ -129,6 +195,52 @@ console.log('patched kt files:', ktCount);
   s = s.replace(anchor, seeded);
   fs.writeFileSync(eiPath, s);
   console.log('patched EngineInstaller (dsh-home seed)');
+}
+
+// 3d. 强化 data-windows-titlebar 持续注入（0.4 React 重渲染会重置 <html> 属性）
+{
+  const maPath = path.join(ktRoot, 'com/siyi/dshapp/MainActivity.kt');
+  let s = fs.readFileSync(maPath, 'utf8');
+  const oldFn = `    private fun ensureLayoutPatch() {
+        if (!isEnginePage()) return
+        web.evaluateJavascript(
+            "(function(){" +
+            "  var r=document.documentElement;" +
+            "  if(!r.hasAttribute('data-windows-titlebar')) r.setAttribute('data-windows-titlebar','');" +
+            "  return r.hasAttribute('data-windows-titlebar');" +
+            "})()"
+        ) { v ->
+            if (v != null && v.contains("true")) {
+                android.util.Log.i("SiyiLayout", "已确保 data-windows-titlebar 存在")
+            }
+        }
+    }`;
+  const newFn = `    private fun ensureLayoutPatch() {
+        if (!isEnginePage()) return
+        // TEST-VARIANT: 0.4 React 重渲染会清掉 <html> 属性，用常驻 MutationObserver + 定时补钉保持
+        web.evaluateJavascript(
+            "(function(){" +
+            "  var r=document.documentElement;" +
+            "  if(!window.__siyiLayoutGuard){" +
+            "    window.__siyiLayoutGuard=1;" +
+            "    var ensure=function(){ if(!r.hasAttribute('data-windows-titlebar')) r.setAttribute('data-windows-titlebar',''); };" +
+            "    ensure();" +
+            "    try{ new MutationObserver(ensure).observe(r,{attributes:true,attributeFilter:['data-windows-titlebar']}); }catch(e){}" +
+            "    setInterval(ensure,800);" +
+            "  } else { ensureLayoutPatchOnce(r); }" +
+            "  return r.hasAttribute('data-windows-titlebar');" +
+            "  function ensureLayoutPatchOnce(el){ if(!el.hasAttribute('data-windows-titlebar')) el.setAttribute('data-windows-titlebar',''); }" +
+            "})()"
+        ) { v ->
+            if (v != null && v.contains("true")) {
+                android.util.Log.i("SiyiLayout", "已确保 data-windows-titlebar 存在")
+            }
+        }
+    }`;
+  if (!s.includes(oldFn)) throw new Error('ensureLayoutPatch anchor missing');
+  s = s.replace(oldFn, newFn);
+  fs.writeFileSync(maPath, s);
+  console.log('patched MainActivity (persistent data-windows-titlebar guard)');
 }
 
 // 4. profile-patch.yml：OAuth 回跳包名改成测试包名

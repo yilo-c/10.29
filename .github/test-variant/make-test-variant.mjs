@@ -146,7 +146,8 @@ console.log('patched kt files:', ktCount);
         }.getOrDefault(-1)
         if (direct > 1) return direct
         // TEST-VARIANT: pid 文件兜底（同进程组启动后 Process.pid() 通常已直接成功）
-        val fromFile = readPidFile(appCtx ?: ctx).lastOrNull() ?: -1
+        val c = appCtx ?: return -1
+        val fromFile = readPidFile(c).lastOrNull() ?: -1
         if (fromFile > 1) return fromFile`;
   if (s.includes(pidOfOld)) s = s.replace(pidOfOld, pidOfNew);
   else console.log('WARN: pidOf anchor missing');
